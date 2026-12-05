@@ -92,6 +92,9 @@ function Header() {
               {c.name}
             </Link>
           ))}
+          <Link href="/dry-days" className="hover:text-gold">
+            Dry Days
+          </Link>
           <Link href="/law" className="hover:text-gold">
             Laws
           </Link>
@@ -113,6 +116,11 @@ function Header() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/dry-days" className="block rounded-lg px-2 py-2 hover:bg-tile">
+                  📅 Dry Days
+                </Link>
+              </li>
               <li>
                 <Link href="/law" className="block rounded-lg px-2 py-2 hover:bg-tile">
                   ⚖️ Laws
@@ -161,6 +169,11 @@ function Footer() {
               <li>
                 <Link href="/prices" className="hover:underline">
                   All liquor prices
+                </Link>
+              </li>
+              <li>
+                <Link href="/dry-days" className="hover:underline">
+                  Dry days in India
                 </Link>
               </li>
               <li>

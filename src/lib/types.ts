@@ -241,3 +241,27 @@ export type BlogCategory = {
 
 /** One of the four "Explore Information" cards on the home page. */
 export type HomeCard = { id: string; title: string; subtitle: string; href: string };
+
+export type DryDayKind = "national" | "festival" | "election" | "local" | "other";
+export type DryDayClosed = "shops-bars" | "shops" | "all";
+export type DryDayStatus = "confirmed" | "expected";
+
+/**
+ * A day when liquor sale is closed in a state (managed in the admin Dry Days tab).
+ * One entry per state and date: id = "<state>:<YYYY-MM-DD>".
+ */
+export type DryDay = {
+  id: string;
+  state: string; // state slug, e.g. "delhi"
+  date: string; // YYYY-MM-DD
+  occasion: string; // "Holi", "Lok Sabha election (polling)"
+  kind: DryDayKind;
+  closed: DryDayClosed;
+  timing: string; // "All day", "6 PM on 3 Mar to 10 AM on 5 Mar"
+  areas: string; // "Entire state", "Hyderabad, Cyberabad and Rachakonda"
+  status: DryDayStatus; // confirmed = fixed or officially notified; expected = check locally
+  note: string;
+  sourceUrl: string;
+  published: boolean;
+  updatedAt: string;
+};

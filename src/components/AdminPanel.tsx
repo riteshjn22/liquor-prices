@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BlogManager } from "./admin/BlogManager";
 import { BrandContentEditor } from "./admin/BrandContentEditor";
+import { DryDayManager } from "./admin/DryDayManager";
 import { FaqManager } from "./admin/FaqManager";
 import { HomeCardsEditor } from "./admin/HomeCardsEditor";
 import { SearchVisibility } from "./admin/SearchVisibility";
@@ -34,6 +35,7 @@ type Result = {
 
 const TABS = [
   { id: "brands", label: "Brands" },
+  { id: "dry-days", label: "Dry Days" },
   { id: "pages", label: "Pages" },
   { id: "faqs", label: "FAQs" },
   { id: "blog", label: "Blog" },
@@ -73,6 +75,7 @@ export function AdminPanel({ categories, faqPages }: { categories: Category[]; f
         ))}
       </nav>
       {tab === "brands" && <BrandManager categories={categories} reloadKey={reloadKey} />}
+      {tab === "dry-days" && <DryDayManager />}
       {tab === "pages" && (
         <>
           <SearchVisibility />
