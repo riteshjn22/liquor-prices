@@ -14,7 +14,7 @@ export default function AdminPage() {
     <div className="mx-auto max-w-5xl">
       <h1 className="text-3xl font-extrabold text-navy">Admin</h1>
       <p className="mt-2 text-muted">
-        Brands, page content, FAQs, blog posts and Excel import/export. Delhi prices are not fetched automatically; they change only when you run a sync.
+        Brands, dry days, page content, FAQs, blog posts and Excel import/export. Delhi prices are not fetched automatically; they change only when you run a sync.
       </p>
       <div className="mt-6">
         <AdminPanel categories={CATEGORIES.map((c) => ({ slug: c.slug, name: c.name }))} faqPages={fixedFaqPages()} />

@@ -22,7 +22,7 @@ export const RESERVED_POST_SLUGS = new Set(["category"]);
  * (Pages tab); the icon stays with the card.
  */
 export const DEFAULT_HOME_CARDS: HomeCard[] = [
-  { id: "dry-days", title: "Dry Days", subtitle: "Calendars and closures", href: "/blog" },
+  { id: "dry-days", title: "Dry Days", subtitle: "Calendars and closures", href: "/dry-days" },
   { id: "laws", title: "Laws & Rules", subtitle: "Legal information", href: "/law" },
   { id: "prices", title: "Price Information", subtitle: "Brand-wise MRP data", href: "/prices" },
   { id: "awareness", title: "Awareness", subtitle: "Alcohol awareness information", href: "/blog" },
@@ -37,11 +37,13 @@ export function isValidLink(href: string): boolean {
 export function mergeHomeCards(saved: Partial<HomeCard>[] | null | undefined): HomeCard[] {
   return DEFAULT_HOME_CARDS.map((d) => {
     const s = saved?.find((c) => c.id === d.id);
+    // The Dry Days card used to point at /blog before the dry-day pages existed: send it to /dry-days.
+    const oldDefault = d.id === "dry-days" && s?.href === "/blog";
     return {
       id: d.id,
       title: s?.title?.trim() || d.title,
       subtitle: s?.subtitle?.trim() ?? d.subtitle,
-      href: s?.href && isValidLink(s.href) ? s.href : d.href,
+      href: s?.href && isValidLink(s.href) && !oldDefault ? s.href : d.href,
     };
   });
 }

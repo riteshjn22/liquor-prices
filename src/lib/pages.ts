@@ -1,4 +1,5 @@
 import { CATEGORIES, getCategory } from "./categories";
+import { DRY_DAY_STATES } from "./dry-days";
 
 /** Page sections whose text is written in the admin editor (or the Excel "Page content" sheet). */
 export type ContentSlot = { key: string; label: string; url: string; hasTitle?: boolean; fallback: string };
@@ -17,6 +18,12 @@ export function contentSlots(): ContentSlot[] {
       url: `/prices/${c.slug}`,
       fallback: "Shows a standard paragraph until you write it.",
     })),
+    {
+      key: "dry-days:about",
+      label: "Dry days page: About section",
+      url: "/dry-days",
+      fallback: "Hidden until you write it.",
+    },
     {
       key: "law:body",
       label: "Law page: content",
@@ -39,6 +46,9 @@ export function fixedFaqPages(): { page: string; label: string; url: string }[] 
     ...CATEGORIES.map((c) => ({ page: `category:${c.slug}`, label: `${c.name} prices page`, url: `/prices/${c.slug}` })),
     { page: "law", label: "Law page", url: "/law" },
     { page: "blog", label: "Blog list page", url: "/blog" },
+    // Dry-day pages show standard FAQs until you add your own here.
+    { page: "dry-days", label: "Dry days page", url: "/dry-days" },
+    ...DRY_DAY_STATES.map((s) => ({ page: `dry-days:${s.slug}`, label: `Dry days: ${s.name}`, url: `/dry-days/${s.slug}` })),
   ];
 }
 

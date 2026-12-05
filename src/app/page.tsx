@@ -8,7 +8,8 @@ import { CATEGORIES } from "@/lib/categories";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
 import { pageMetadata, webPageLd } from "@/lib/seo";
-import { getBlogCategories, getCategorySummaries, getFaqs, getHomeCards, getPopularBrands, getPublishedPosts, type PostSummary } from "@/lib/data";
+import { UpcomingDryDays } from "@/components/DryDayLive";
+import { getBlogCategories, getCategorySummaries, getDryDays, getFaqs, getHomeCards, getPopularBrands, getPublishedPosts, type PostSummary } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import type { BlogCategory, HomeCard } from "@/lib/types";
 
@@ -96,13 +97,14 @@ function UpdateRow({ post, category }: { post: PostSummary; category?: BlogCateg
 }
 
 export default async function HomePage() {
-  const [cards, categories, popular, posts, blogCategories, faqs] = await Promise.all([
+  const [cards, categories, popular, posts, blogCategories, faqs, dryDays] = await Promise.all([
     getHomeCards(),
     getCategorySummaries(),
     getPopularBrands(12),
     getPublishedPosts(3),
     getBlogCategories(),
     getFaqs("home"),
+    getDryDays(),
   ]);
   const cats = categoryMap(blogCategories);
 
@@ -121,6 +123,14 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {dryDays.length > 0 && (
+        <section className="mt-6 border-b border-line pb-6">
+          <SectionTitle title="Upcoming Dry Days" href="/dry-days" linkText="Dry Day Calendar" />
+          <p className="mb-3 leading-snug text-muted">Days when liquor shops and bars are closed. Open your state for the full list.</p>
+          <UpcomingDryDays entries={dryDays} />
+        </section>
+      )}
 
       <section className="mt-6 border-b border-line pb-6">
         <SectionTitle title="Explore Liquor Categories" href="/prices" linkText="View All Categories" />

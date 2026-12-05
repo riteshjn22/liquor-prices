@@ -47,6 +47,8 @@ export const COLLECTIONS = {
   blogCategories: "blog_categories",
   /** Small site settings, one document per key (e.g. "home:cards"). */
   settings: "settings",
+  /** Dry days: one document per state and date (admin Dry Days tab). */
+  dryDays: "dry_days",
 } as const;
 
 let indexesReady: Promise<void> | null = null;
@@ -79,6 +81,11 @@ export function ensureIndexes(db: Db): Promise<void> {
       ]);
       await db.collection(COLLECTIONS.blogCategories).createIndex({ slug: 1 }, { unique: true });
       await db.collection(COLLECTIONS.settings).createIndex({ key: 1 }, { unique: true });
+      await db.collection(COLLECTIONS.dryDays).createIndexes([
+        { key: { id: 1 }, unique: true, name: "id_unique" },
+        { key: { published: 1, date: 1 }, name: "published_date" },
+        { key: { state: 1, date: 1 }, name: "state_date" },
+      ]);
     })().catch((err) => {
       indexesReady = null;
       throw err;

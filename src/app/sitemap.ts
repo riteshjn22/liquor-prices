@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 import { CATEGORIES } from "@/lib/categories";
 import { SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
-import { getBlogCategories, getPageContent, getPublishedPosts, getSitemapEntries, getSiteVisibility } from "@/lib/data";
+import { getBlogCategories, getDryDaysUpdatedAt, getPageContent, getPublishedPosts, getSitemapEntries, getSiteVisibility } from "@/lib/data";
+import { DRY_DAY_STATES } from "@/lib/dry-days";
 import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
 import { latestDate } from "@/lib/seo";
 
@@ -14,7 +15,13 @@ import { latestDate } from "@/lib/seo";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Hidden from search engines (admin switch): list nothing.
   if (!(await getSiteVisibility()).indexable) return [];
-  const [brands, posts, blogCategories, law] = await Promise.all([getSitemapEntries(), getPublishedPosts(), getBlogCategories(), getPageContent("law:body")]);
+  const [brands, posts, blogCategories, law, dryDaysDate] = await Promise.all([
+    getSitemapEntries(),
+    getPublishedPosts(),
+    getBlogCategories(),
+    getPageContent("law:body"),
+    getDryDaysUpdatedAt(),
+  ]);
 
   const brandDate = (category?: string) => latestDate(brands.filter((b) => !category || b.category === category).map((b) => b.updatedAt));
   const siteDate = latestDate([brandDate(), ...posts.map((p) => p.updatedAt), law?.updatedAt]);
@@ -34,6 +41,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(b.image && imageKitEnabled ? { images: [imageKitUrl(b.image, 800, 800)] } : {}),
     });
   }
+
+  // Dry days: the overview and one page per state / UT.
+  entries.push({ url: `${SITE_URL}/dry-days`, lastModified: dryDaysDate, changeFrequency: "daily", priority: 0.9 });
+  for (const s of DRY_DAY_STATES) entries.push({ url: `${SITE_URL}/dry-days/${s.slug}`, lastModified: dryDaysDate, changeFrequency: "weekly", priority: 0.7 });
 
   // The law page is listed once it has content; until then it is noindex.
   if (law) entries.push({ url: `${SITE_URL}/law`, lastModified: law.updatedAt, changeFrequency: "monthly", priority: 0.6 });

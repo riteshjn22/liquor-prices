@@ -12,6 +12,8 @@ You choose which brands appear: every brand can be switched on or off in the adm
 /prices                             category directory
 /prices/whisky                      A–Z list of enabled whisky brands with price ranges
 /prices/rum/old-monk                brand page: range, price table per state, FAQ, similar brands
+/dry-days                           dry days in India: today / tomorrow / next 30 days, every state, drinking ages
+/dry-days/maharashtra               one state: "is today a dry day?", full 2026 and 2027 lists, FAQs
 /law                                liquor laws page (content written in the admin)
 /blog, /blog/<slug>                 blog (posts written in the admin)
 /blog/category/<slug>               posts in one blog category
@@ -60,6 +62,7 @@ npm run dev     # 3. http://localhost:3000
 | `npm run build` / `npm start` | Production build / server (needs the database) |
 | `npm run sync` | Fetch the Delhi excise list and re-link products to brands. `-- --force` rewrites even if unchanged |
 | `npm run images:link` | Link images uploaded to ImageKit to their brands |
+| `npm run dry-days:seed` | Load the starter 2026–2027 dry-day calendar (keeps existing entries). `-- "<mongodb uri>"` for another database, `-- --json <file>` to write a JSON file |
 | `npm run typecheck` / `npm run lint` | Checks |
 
 ---
@@ -81,9 +84,33 @@ most variants on the current Delhi list.
 New brands start enabled. Delhi products are only ever shown inside a brand page, so a product that
 doesn't belong to one of your brands never appears on the site.
 
+### Dry Days
+
+The **Dry Days** tab manages the dry-day calendar shown at `/dry-days`, on every state page and in the home page's
+*Upcoming Dry Days*. Pages are static; the visitor's browser works out "today" in India time, so the answer is right
+every day without a redeploy.
+
+- **Load starter calendar** adds 262 entries for 2026 and 2027 (`src/lib/dry-days-seed.ts`): Republic Day,
+  Independence Day and Gandhi Jayanti for every state that sells liquor (**Confirmed**), plus the usual festival dry days
+  for Delhi, Tamil Nadu, Maharashtra, Telangana and Kerala (**Expected**). It never overwrites an existing entry.
+  Bihar, Gujarat, Mizoram, Nagaland and Lakshadweep are shown as prohibition states with no calendar.
+- **Year tabs** (2026, 2027, any other year you add), state / status filters and search.
+- **+ Add dry day**: pick one or many states at once (e.g. an election or a new national closure). One entry per state
+  and date; adding a second entry on the same date is refused, so edit the existing one instead.
+- Each entry: date, occasion, type, what's closed (shops and bars / shops only / everything incl. hotels and clubs),
+  timing, areas, status, note, source link, and **On site** (hide without deleting). Select rows for bulk show / hide / delete.
+- **Status:** *Expected* shows a "check locally" badge on the site; switch to *Confirmed* once you have seen the
+  state's excise order (add its link as the source).
+- **Excel**: *⬇ Excel* downloads the year shown; edit the yellow columns, add rows (ID empty), type `yes` in Delete to
+  remove one, then upload in *Upload dry days Excel*, preview and apply.
+- Election dry days are not in the starter calendar: add them when polling dates are announced
+  (usually the 48 hours before polling ends, plus counting day).
+- The drinking age and prohibition notes for each state are in `src/lib/dry-days.ts`. FAQs for `/dry-days` and each
+  state can be written in the FAQs tab (standard FAQs show until you do); the About section is in the Pages tab.
+
 ### Content, FAQs and blog
 
-The admin has tabs: **Brands · Pages · FAQs · Blog · Excel**. All text is written in a full HTML editor (Jodit):
+The admin has tabs: **Brands · Dry Days · Pages · FAQs · Blog · Excel**. All text is written in a full HTML editor (Jodit):
 headings 1-6, fonts and colours, alignment, lists, tables, links, images, YouTube/Vimeo video, special characters,
 and a source view for writing or pasting raw HTML. Any normal HTML is kept (div/span/section with `class`, `id` and
 inline styles, figures, pre/code, details/summary, video/audio, YouTube / Vimeo / Google Maps embeds).
@@ -143,8 +170,13 @@ for brands with no table prices yet.
 5. **Copy your local data to Atlas before the first deploy** (the build prerenders brand pages from it).
    With the local database running (`npm run db`):
    `npm run db:copy -- "mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/"`
-   This copies everything: brands, prices, Delhi products, FAQs, page content, blog posts and categories, settings.
+   This copies everything: brands, prices, Delhi products, FAQs, page content, blog posts and categories, settings, dry days.
    It refuses to write into a database that already has data; add `--replace` to overwrite it on purpose.
+6. **Dry days on a site that is already live** (Atlas already has data): don't use `--replace`. Either open
+   `/admin` on the live site → **Dry Days** → **Load starter calendar**, or from your computer run
+   `npm run dry-days:seed -- "mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/"`.
+   Both only add missing entries. A ready-made file is also in `data/dry-days-2026-2027.json`
+   (`mongoimport --uri "<atlas uri>/liquor" --collection dry_days --jsonArray --file data/dry-days-2026-2027.json`).
 
 ### 2. Push to GitHub
 

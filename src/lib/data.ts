@@ -5,7 +5,7 @@ import { CATEGORIES } from "./categories";
 import { PRICES_TAG } from "./config";
 import { COLLECTIONS, getDb } from "./mongodb";
 import { isEmptyHtml } from "./rich-text";
-import type { BlogCategory, BlogPost, HomeCard, BrandDoc, BrandPriceChange, BrandSummary, CategorySummary, Faq, FaqDoc, PageContent, PriceChange, ProductDoc, StatePrice } from "./types";
+import type { BlogCategory, BlogPost, DryDay, HomeCard, BrandDoc, BrandPriceChange, BrandSummary, CategorySummary, Faq, FaqDoc, PageContent, PriceChange, ProductDoc, StatePrice } from "./types";
 
 /**
  * Every read here is cached and tagged. Pages built from them are static;
@@ -367,6 +367,38 @@ export async function getBlogCategories(): Promise<BlogCategoryWithCount[]> {
   ]);
   const bySlug = new Map(counts.map((c) => [c._id, c.n]));
   return (cats as BlogCategory[]).map((c) => ({ ...c, postCount: bySlug.get(c.slug) ?? 0 }));
+}
+
+// ---------------------------------------------------------------- dry days
+
+export type PublicDryDay = Pick<DryDay, "state" | "date" | "occasion" | "kind" | "closed" | "timing" | "areas" | "status" | "note" | "sourceUrl">;
+
+/**
+ * Published dry days, oldest first: one state's when `state` is given, else every state's.
+ * Pages render the whole list; the browser picks out today and the upcoming ones (India time),
+ * so pages stay static and are still right every day.
+ */
+export async function getDryDays(state?: string): Promise<PublicDryDay[]> {
+  "use cache";
+  cached();
+  const db = await getDb();
+  const rows = await db
+    .collection<DryDay>(COLLECTIONS.dryDays)
+    .find(state ? { published: true, state } : { published: true }, {
+      projection: { _id: 0, state: 1, date: 1, occasion: 1, kind: 1, closed: 1, timing: 1, areas: 1, status: 1, note: 1, sourceUrl: 1 },
+    })
+    .sort({ date: 1, state: 1 })
+    .toArray();
+  return rows as unknown as PublicDryDay[];
+}
+
+/** Last time any dry day changed (for sitemap and page dates). */
+export async function getDryDaysUpdatedAt(): Promise<string | undefined> {
+  "use cache";
+  cached();
+  const db = await getDb();
+  const doc = await db.collection<DryDay>(COLLECTIONS.dryDays).findOne({ published: true }, { sort: { updatedAt: -1 }, projection: { _id: 0, updatedAt: 1 } });
+  return doc?.updatedAt;
 }
 
 // ---------------------------------------------------------------- home page
