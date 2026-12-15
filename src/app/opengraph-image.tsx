@@ -1,7 +1,6 @@
-import { SITE_NAME } from "@/lib/config";
 import { OG_CONTENT_TYPE, OG_SIZE, ogCard } from "@/lib/og";
 
-export const alt = `${SITE_NAME}: liquor prices, laws and dry days in India`;
+export const alt = "Liquor prices, laws and dry days in India";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 

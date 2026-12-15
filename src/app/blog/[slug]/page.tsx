@@ -8,9 +8,9 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RichText } from "@/components/RichText";
-import { SITE_NAME, SITE_URL } from "@/lib/config";
+import { SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
-import { getBlogCategories, getFaqs, getPost, getPublishedPosts } from "@/lib/data";
+import { getBlogCategories, getFaqs, getPost, getPublishedPosts, getSiteBranding } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { absoluteUrl, BLOG_ID, fullDescription, htmlToText, LANGUAGE, LOGO_URL, ORG_ID, pageMetadata, webPageLd, wordCount } from "@/lib/seo";
 
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-const postDescription = (post: { seoDescription?: string; excerpt: string; html: string }) => fullDescription(post.seoDescription || post.excerpt || htmlToText(post.html, 160), "Liquor prices, dry days and excise rules in India, explained on the Trendswe Liquor Info blog.");
+const postDescription = (post: { seoDescription?: string; excerpt: string; html: string }) => fullDescription(post.seoDescription || post.excerpt || htmlToText(post.html, 160), "Liquor prices, dry days and excise rules in India, explained on our blog.");
 
 export default function BlogPostPage({ params }: Props) {
   return (
@@ -63,11 +63,12 @@ export default function BlogPostPage({ params }: Props) {
 async function PostContent({ params }: Pick<Props, "params">) {
   const post = await load(params);
   if (!post) notFound();
-  const [faqs, recent, categories, sameCategory] = await Promise.all([
+  const [faqs, recent, categories, sameCategory, { name: siteName }] = await Promise.all([
     getFaqs(`post:${post.slug}`),
     getPublishedPosts(4),
     getBlogCategories(),
     post.category ? getPublishedPosts(4, post.category) : Promise.resolve([]),
+    getSiteBranding(),
   ]);
   const category = post.category ? categories.find((c) => c.slug === post.category) : undefined;
   // Posts from the same category first, then the newest others.
@@ -99,7 +100,7 @@ async function PostContent({ params }: Pick<Props, "params">) {
             · Updated <time dateTime={post.updatedAt}>{formatDate(post.updatedAt)}</time>
           </span>
         )}
-        <span className="text-sm text-muted">· By {SITE_NAME}</span>
+        <span className="text-sm text-muted">· By {siteName}</span>
       </div>
       {img && (
         // eslint-disable-next-line @next/next/no-img-element -- ImageKit resizes; skip Vercel's optimiser quota
@@ -146,7 +147,7 @@ async function PostContent({ params }: Pick<Props, "params">) {
             image: img ? [img] : [LOGO_URL],
             wordCount: wordCount(post.html),
             ...(category ? { articleSection: category.name } : {}),
-            author: { "@type": "Organization", "@id": ORG_ID, name: SITE_NAME, url: SITE_URL },
+            author: { "@type": "Organization", "@id": ORG_ID, name: siteName, url: SITE_URL },
             publisher: { "@id": ORG_ID },
           },
         })}

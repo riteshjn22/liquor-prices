@@ -5,19 +5,22 @@ import { BrandCards, CategoryTiles, Faq, SectionTitle } from "@/components/Block
 import { categoryMap, Pill } from "@/components/BlogBlocks";
 import { JsonLd } from "@/components/JsonLd";
 import { CATEGORIES } from "@/lib/categories";
-import { SITE_NAME, SITE_URL } from "@/lib/config";
+import { SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
 import { pageMetadata, webPageLd } from "@/lib/seo";
 import { UpcomingDryDays } from "@/components/DryDayLive";
-import { getBlogCategories, getCategorySummaries, getDryDays, getFaqs, getHomeCards, getPopularBrands, getPublishedPosts, type PostSummary } from "@/lib/data";
+import { getBlogCategories, getCategorySummaries, getDryDays, getFaqs, getHomeCards, getPopularBrands, getPublishedPosts, getSiteBranding, type PostSummary } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import type { BlogCategory, HomeCard } from "@/lib/types";
 
-const HOME_TITLE = `${SITE_NAME} | Liquor Prices, Laws & Dry Day Updates in India`;
+const homeTitle = (siteName: string) => `${siteName} | Liquor Prices, Laws & Dry Day Updates in India`;
 const HOME_DESCRIPTION =
   "India's liquor information portal: brand-wise prices for whisky, beer, wine, vodka, rum and brandy by state and bottle size, plus dry days, excise rules and the latest updates.";
 
-export const metadata: Metadata = pageMetadata({ title: HOME_TITLE, description: HOME_DESCRIPTION, path: "/", ownImageFile: true });
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getSiteBranding();
+  return pageMetadata({ title: homeTitle(name), description: HOME_DESCRIPTION, path: "/", ownImageFile: true });
+}
 
 /** Icons for the "Explore Information" cards, by card id. */
 const ICONS: Record<string, ReactNode> = {
@@ -97,7 +100,7 @@ function UpdateRow({ post, category }: { post: PostSummary; category?: BlogCateg
 }
 
 export default async function HomePage() {
-  const [cards, categories, popular, posts, blogCategories, faqs, dryDays] = await Promise.all([
+  const [cards, categories, popular, posts, blogCategories, faqs, dryDays, branding] = await Promise.all([
     getHomeCards(),
     getCategorySummaries(),
     getPopularBrands(12),
@@ -105,6 +108,7 @@ export default async function HomePage() {
     getBlogCategories(),
     getFaqs("home"),
     getDryDays(),
+    getSiteBranding(),
   ]);
   const cats = categoryMap(blogCategories);
 
@@ -163,7 +167,7 @@ export default async function HomePage() {
       <JsonLd
         data={webPageLd({
           path: "/",
-          name: HOME_TITLE,
+          name: homeTitle(branding.name),
           description: HOME_DESCRIPTION,
           dateModified: posts[0]?.updatedAt,
           mainEntity: {

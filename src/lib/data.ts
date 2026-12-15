@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { mergeHomeCards } from "./blog";
 import { variantLabel } from "./brand-match";
 import { CATEGORIES } from "./categories";
-import { PRICES_TAG } from "./config";
+import { PRICES_TAG, SITE_NAME, SITE_TAGLINE } from "./config";
 import { COLLECTIONS, getDb } from "./mongodb";
 import { isEmptyHtml } from "./rich-text";
 import type { BlogCategory, BlogPost, DryDay, HomeCard, BrandDoc, BrandPriceChange, BrandSummary, CategorySummary, Faq, FaqDoc, PageContent, PriceChange, ProductDoc, StatePrice } from "./types";
@@ -417,6 +417,20 @@ export async function getSiteVisibility(): Promise<{ indexable: boolean }> {
 }
 
 export const SITE_VISIBILITY_KEY = "site:visibility";
+
+export const SITE_BRANDING_KEY = "site:branding";
+export type SiteBranding = { name: string; tagline: string };
+
+/** Site name and tagline from the admin (Pages → Site name); the defaults in config.ts until one is saved. */
+export async function getSiteBranding(): Promise<SiteBranding> {
+  "use cache";
+  cached();
+  const db = await getDb();
+  const doc = await db
+    .collection<{ key: string; name?: string; tagline?: string }>(COLLECTIONS.settings)
+    .findOne({ key: SITE_BRANDING_KEY }, { projection: { _id: 0, name: 1, tagline: 1 } });
+  return { name: doc?.name?.trim() || SITE_NAME, tagline: doc?.tagline?.trim() || SITE_TAGLINE };
+}
 
 export async function getHomeCards(): Promise<HomeCard[]> {
   "use cache";

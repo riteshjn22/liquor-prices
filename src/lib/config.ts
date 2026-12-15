@@ -1,5 +1,17 @@
-export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "Trendswe Liquor Info";
+/**
+ * Default site name and tagline. The name and tagline saved in the admin (Pages → Site name) win over these;
+ * read them with getSiteBranding() in data.ts.
+ */
+export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "Liquor Trends";
 export const SITE_TAGLINE = process.env.NEXT_PUBLIC_SITE_TAGLINE || "Liquor Prices & Brand Information in India";
+
+export const NAME_LIMITS = { name: 60, tagline: 120 } as const;
+
+/** "Liquor Trends" -> ["Liquor", "Trends"]: the logo shows the first word in white and the rest in gold. */
+export function splitSiteName(name: string): [string, string] {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return [first ?? "", rest.join(" ")];
+}
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 

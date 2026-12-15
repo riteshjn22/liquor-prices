@@ -1,4 +1,4 @@
-# Trendswe Liquor Info
+# Liquor Trends
 
 SEO-first liquor price directory for India. One page per **brand** from your own brand list,
 with an approximate India price range plus **state-wise price tables**:
@@ -122,6 +122,7 @@ iframes from other sites are removed. Images and media must use https addresses 
 | Where | What |
 |---|---|
 | Brands → **✎ Edit content** | Content block shown above “Price State-wise” on the brand page (also the Excel *Description* column) |
+| **Pages → Site name** | The site name and tagline shown in the header, footer, page titles ("Old Monk Price in India \| Liquor Trends"), share images and Google structured data. The first word shows in white, the rest in gold. Saving refreshes every page; an empty box goes back to the default |
 | **Pages → Search engines** | One switch for the whole site: **Index** (visible to Google) or **Noindex** (hidden: every page gets `noindex, nofollow`, the sitemap is emptied and robots.txt drops the sitemap link; crawling stays allowed so Google can read the noindex). Use Noindex while testing on the vercel.app address |
 | **Pages** | Home page **Explore Information** cards (Dry Days, Laws & Rules, Price Information, Awareness): title, short text and link, which can be a page here (`/blog/category/dry-days`) or an https:// address. `/prices` About section (hidden until written), each category's About section (default text until written), the `/law` page (heading + content; “coming soon” and `noindex` until written). Also in the Excel *Page content* sheet |
 | **FAQs** | Pick any page (home, prices, categories, brands, law, blog, blog posts) and add / reorder / delete questions. Pages without FAQs show none; there are no automatic FAQs |
@@ -198,7 +199,7 @@ git push -u origin main
    | `MONGODB_URI` | Atlas connection string |
    | `MONGODB_DB` | `liquor` |
    | `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (no trailing slash) |
-   | `NEXT_PUBLIC_SITE_NAME` | `Trendswe Liquor Info` (the part after the first word shows in gold) |
+   | `NEXT_PUBLIC_SITE_NAME` | optional default name (`Liquor Trends` if unset); **Pages → Site name** in the admin overrides it |
    | `NEXT_PUBLIC_SITE_TAGLINE` | optional tagline under the name |
    | `CRON_SECRET` | long random string |
    | `REVALIDATE_SECRET` | another long random string |

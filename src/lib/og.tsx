@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { SITE_NAME } from "./config";
+import { splitSiteName } from "./config";
+import { getSiteBranding } from "./data";
 
 /** Share-image size used by Facebook, WhatsApp, LinkedIn and X. */
 export const OG_SIZE = { width: 1200, height: 630 };
@@ -17,8 +18,8 @@ export function ogPrice(text: string): string {
  * Branded 1200×630 share card: site name, a kicker line, a big title and an optional subtitle.
  * Rendered at build time and cached (no runtime cost).
  */
-export function ogCard({ kicker, title, subtitle, badge }: { kicker?: string; title: string; subtitle?: string; badge?: string }) {
-  const [first, ...rest] = SITE_NAME.split(" ");
+export async function ogCard({ kicker, title, subtitle, badge }: { kicker?: string; title: string; subtitle?: string; badge?: string }) {
+  const [first, rest] = splitSiteName((await getSiteBranding()).name);
   const titleSize = title.length > 48 ? 58 : title.length > 30 ? 70 : 84;
   return new ImageResponse(
     (
@@ -31,7 +32,7 @@ export function ogCard({ kicker, title, subtitle, badge }: { kicker?: string; ti
           </svg>
           <div style={{ display: "flex", fontSize: 36, letterSpacing: -0.5 }}>
             <span>{first}&nbsp;</span>
-            <span style={{ color: GOLD }}>{rest.join(" ")}</span>
+            <span style={{ color: GOLD }}>{rest}</span>
           </div>
         </div>
 

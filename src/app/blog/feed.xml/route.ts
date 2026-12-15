@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PRICES_TAG, SITE_NAME, SITE_URL } from "@/lib/config";
+import { PRICES_TAG, SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
-import { getBlogCategories, getPublishedPosts } from "@/lib/data";
+import { getBlogCategories, getPublishedPosts, getSiteBranding } from "@/lib/data";
 import { FEED_PATH } from "@/lib/seo";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -12,7 +12,7 @@ async function buildFeed(): Promise<string> {
   "use cache";
   cacheLife("days");
   cacheTag(PRICES_TAG);
-  const [posts, categories] = await Promise.all([getPublishedPosts(50), getBlogCategories()]);
+  const [posts, categories, { name: siteName }] = await Promise.all([getPublishedPosts(50), getBlogCategories(), getSiteBranding()]);
   const names = new Map(categories.map((c) => [c.slug, c.name]));
   const items = posts
     .map((p) => {
@@ -38,7 +38,7 @@ async function buildFeed(): Promise<string> {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${esc(SITE_NAME)} blog</title>
+    <title>${esc(siteName)} blog</title>
     <link>${SITE_URL}/blog</link>
     <description>Liquor prices, dry days, excise rules and updates in India.</description>
     <language>en-in</language>

@@ -12,7 +12,9 @@ import { pageMetadata, webPageLd } from "@/lib/seo";
 const TITLE = "Liquor Prices in India: Whisky, Beer, Wine, Vodka, Rum, Brandy";
 const DESCRIPTION = "Explore liquor prices in India by category: whisky, beer, wine, vodka, rum and brandy. Brand-wise price ranges and state-wise prices by bottle size.";
 
-export const metadata: Metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/prices" });
+export function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/prices" });
+}
 
 export default async function PricesPage() {
   const [summaries, about, faqs] = await Promise.all([getCategorySummaries(), getPageContent("prices:about"), getFaqs("prices")]);

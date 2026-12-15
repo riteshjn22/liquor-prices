@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { SITE_NAME, SITE_TAGLINE, SITE_URL } from "./config";
+import { SITE_URL } from "./config";
+import { getSiteBranding, type SiteBranding } from "./data";
 
 /**
  * Shared SEO helpers: page metadata (canonical, Open Graph, Twitter) and schema.org JSON-LD.
@@ -42,7 +43,7 @@ type PageMetaInput = {
  * when a page sets its own Open Graph tags, so pages point at it explicitly. Routes with their own
  * opengraph-image file (categories, brands) override this automatically.
  */
-const DEFAULT_IMAGES = [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${SITE_NAME}: liquor prices, laws and dry days in India` }];
+const defaultImages = (siteName: string) => [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${siteName}: liquor prices, laws and dry days in India` }];
 
 /** Search engines show about 150-160 characters; short descriptions get a general sentence added. */
 export function fullDescription(primary: string, fallback: string): string {
@@ -52,18 +53,20 @@ export function fullDescription(primary: string, fallback: string): string {
   return joined.length > 160 ? `${joined.slice(0, joined.lastIndexOf(" ", 157))}…` : joined;
 }
 
-export function pageMetadata(p: PageMetaInput): Metadata {
-  const ogTitle = p.title.includes(SITE_NAME) ? p.title : `${p.title} | ${SITE_NAME}`;
+/** Page metadata with the site name from the admin (Pages → Site name). */
+export async function pageMetadata(p: PageMetaInput): Promise<Metadata> {
+  const { name } = await getSiteBranding();
+  const ogTitle = p.title.includes(name) ? p.title : `${p.title} | ${name}`;
   // Routes with their own opengraph-image file (home, categories, brands) let Next.js fill both tags from it.
-  const images = p.images ?? (p.ownImageFile ? undefined : DEFAULT_IMAGES);
+  const images = p.images ?? (p.ownImageFile ? undefined : defaultImages(name));
   return {
     // A title that already names the site (home page) is used as is, without the " | Site" suffix.
-    title: p.title.includes(SITE_NAME) ? { absolute: p.title } : p.title,
+    title: p.title.includes(name) ? { absolute: p.title } : p.title,
     description: p.description,
-    alternates: { canonical: p.path, types: { "application/rss+xml": [{ url: FEED_PATH, title: `${SITE_NAME} blog` }] } },
+    alternates: { canonical: p.path, types: { "application/rss+xml": [{ url: FEED_PATH, title: `${name} blog` }] } },
     openGraph: {
       type: p.type ?? "website",
-      siteName: SITE_NAME,
+      siteName: name,
       locale: LOCALE,
       url: p.path,
       title: ogTitle,
@@ -109,25 +112,25 @@ export function wordCount(html: string | null | undefined): number {
 // ---------------------------------------------------------------- JSON-LD
 
 /** Site-wide entities, output once in the root layout; pages point at them by @id. */
-export function siteGraph() {
+export function siteGraph({ name, tagline }: SiteBranding) {
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "Organization",
         "@id": ORG_ID,
-        name: SITE_NAME,
+        name,
         url: `${SITE_URL}/`,
-        logo: { "@type": "ImageObject", "@id": `${SITE_URL}/#logo`, url: LOGO_URL, contentUrl: LOGO_URL, width: 512, height: 512, caption: SITE_NAME },
+        logo: { "@type": "ImageObject", "@id": `${SITE_URL}/#logo`, url: LOGO_URL, contentUrl: LOGO_URL, width: 512, height: 512, caption: name },
         image: { "@id": `${SITE_URL}/#logo` },
-        description: SITE_TAGLINE,
+        description: tagline,
         areaServed: { "@type": "Country", name: "India" },
       },
       {
         "@type": "WebSite",
         "@id": WEBSITE_ID,
-        name: SITE_NAME,
-        alternateName: SITE_TAGLINE,
+        name,
+        alternateName: tagline,
         url: `${SITE_URL}/`,
         inLanguage: LANGUAGE,
         publisher: { "@id": ORG_ID },

@@ -4,8 +4,8 @@ import { Geist } from "next/font/google";
 import { preconnect } from "react-dom";
 import { JsonLd } from "@/components/JsonLd";
 import { CATEGORIES } from "@/lib/categories";
-import { SITE_NAME, SITE_TAGLINE, SITE_URL, STATES } from "@/lib/config";
-import { getSiteVisibility } from "@/lib/data";
+import { SITE_URL, splitSiteName, STATES } from "@/lib/config";
+import { getSiteBranding, getSiteVisibility, type SiteBranding } from "@/lib/data";
 import { FEED_PATH, LOCALE, siteGraph } from "@/lib/seo";
 import "./globals.css";
 
@@ -22,43 +22,49 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const DEFAULT_DESCRIPTION = "Liquor prices in India by brand: whisky, beer, wine, vodka, rum and brandy, with state-wise prices by bottle size, liquor laws and updates.";
 
 // Search console ownership codes (optional): set them in Vercel's environment variables.
-const verification: Metadata["verification"] = {
+const verification: NonNullable<Metadata["verification"]> = {
   ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
   ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
 };
 
-/** Defaults for every page; each page sets its own title, description, canonical and share tags (lib/seo.ts). */
-const BASE_METADATA: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: `${SITE_NAME} | ${SITE_TAGLINE}`,
-    template: `%s | ${SITE_NAME}`,
-  },
-  description: DEFAULT_DESCRIPTION,
-  applicationName: SITE_NAME,
-  authors: [{ name: SITE_NAME, url: SITE_URL }],
-  creator: SITE_NAME,
-  publisher: SITE_NAME,
-  category: "Food & Drink",
-  referrer: "strict-origin-when-cross-origin",
-  // Pages are indexable by default (no tag needed); this only allows large image previews and full snippets.
-  // Keeping index/follow out means 404s and noindex pages never carry a conflicting tag.
-  robots: { googleBot: { "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
-  openGraph: { type: "website", siteName: SITE_NAME, locale: LOCALE, title: `${SITE_NAME} | ${SITE_TAGLINE}`, description: DEFAULT_DESCRIPTION, url: "/" },
-  twitter: { card: "summary_large_image", title: `${SITE_NAME} | ${SITE_TAGLINE}`, description: DEFAULT_DESCRIPTION },
-  alternates: { types: { "application/rss+xml": [{ url: FEED_PATH, title: `${SITE_NAME} blog` }] } },
-  formatDetection: { telephone: false, email: false, address: false },
-  ...(Object.keys(verification).length ? { verification } : {}),
-};
+/**
+ * Defaults for every page; each page sets its own title, description, canonical and share tags (lib/seo.ts).
+ * The site name and tagline come from the admin (Pages → Site name).
+ */
+function baseMetadata({ name, tagline }: SiteBranding): Metadata {
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: `${name} | ${tagline}`,
+      template: `%s | ${name}`,
+    },
+    description: DEFAULT_DESCRIPTION,
+    applicationName: name,
+    authors: [{ name, url: SITE_URL }],
+    creator: name,
+    publisher: name,
+    category: "Food & Drink",
+    referrer: "strict-origin-when-cross-origin",
+    // Pages are indexable by default (no tag needed); this only allows large image previews and full snippets.
+    // Keeping index/follow out means 404s and noindex pages never carry a conflicting tag.
+    robots: { googleBot: { "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+    openGraph: { type: "website", siteName: name, locale: LOCALE, title: `${name} | ${tagline}`, description: DEFAULT_DESCRIPTION, url: "/" },
+    twitter: { card: "summary_large_image", title: `${name} | ${tagline}`, description: DEFAULT_DESCRIPTION },
+    alternates: { types: { "application/rss+xml": [{ url: FEED_PATH, title: `${name} blog` }] } },
+    formatDetection: { telephone: false, email: false, address: false },
+    ...(Object.keys(verification).length ? { verification } : {}),
+  };
+}
 
 /**
  * "Hide from search engines" in the admin (Pages tab) puts noindex, nofollow on every page.
  * Pages that set their own robots tag are already noindex (empty or placeholder pages).
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const { indexable } = await getSiteVisibility();
-  if (indexable) return BASE_METADATA;
-  return { ...BASE_METADATA, robots: { index: false, follow: false, googleBot: { index: false, follow: false } } };
+  const [{ indexable }, branding] = await Promise.all([getSiteVisibility(), getSiteBranding()]);
+  const base = baseMetadata(branding);
+  if (indexable) return base;
+  return { ...base, robots: { index: false, follow: false, googleBot: { index: false, follow: false } } };
 }
 
 export const viewport: Viewport = {
@@ -68,23 +74,23 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-/** "Trendswe Liquor Info" -> Trendswe <gold>Liquor Info</gold> */
-function Wordmark({ className = "" }: { className?: string }) {
-  const [first, ...rest] = SITE_NAME.split(" ");
+/** "Liquor Trends" -> Liquor <gold>Trends</gold> */
+function Wordmark({ name, className = "" }: { name: string; className?: string }) {
+  const [first, rest] = splitSiteName(name);
   return (
     <span className={`font-extrabold tracking-tight ${className}`}>
-      {first} {rest.length > 0 && <span className="text-gold">{rest.join(" ")}</span>}
+      {first} {rest && <span className="text-gold">{rest}</span>}
     </span>
   );
 }
 
-function Header() {
+function Header({ branding }: { branding: SiteBranding }) {
   return (
     <header className="bg-navy-gradient rounded-b-[22px] text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-5">
         <Link href="/" className="block">
-          <Wordmark className="text-2xl sm:text-[30px]" />
-          <span className="block text-xs text-slate-200 sm:text-sm">{SITE_TAGLINE}</span>
+          <Wordmark name={branding.name} className="text-2xl sm:text-[30px]" />
+          <span className="block text-xs text-slate-200 sm:text-sm">{branding.tagline}</span>
         </Link>
         <nav aria-label="Categories" className="hidden gap-5 text-sm font-semibold text-slate-100 lg:flex">
           {CATEGORIES.map((c) => (
@@ -139,13 +145,13 @@ function Header() {
   );
 }
 
-function Footer() {
+function Footer({ branding }: { branding: SiteBranding }) {
   return (
     <footer className="bg-navy-gradient mt-12 text-[#e8edf4]">
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-4 sm:px-5">
         <div className="grid grid-cols-2 gap-6 sm:grid-cols-[2fr_1fr_1fr]">
           <div className="col-span-2 sm:col-span-1">
-            <Wordmark className="text-[23px]" />
+            <Wordmark name={branding.name} className="text-[23px]" />
             <p className="mt-2 max-w-md text-sm text-[#d4dce6]">
               Liquor price information for India by brand and bottle size. Official prices come from state excise
               departments; other figures are indicative. We do not sell alcohol.
@@ -197,7 +203,7 @@ function Footer() {
           </div>
         </div>
         <p className="mt-6 border-t border-[#627186] pt-3 text-center text-xs text-[#d4dce6]">
-          © {SITE_NAME}. Information is for educational purposes only. Always check the MRP printed on the bottle. Drink
+          © {branding.name}. Information is for educational purposes only. Always check the MRP printed on the bottle. Drink
           responsibly; for persons of legal drinking age only.
         </p>
       </div>
@@ -205,21 +211,22 @@ function Footer() {
   );
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Brand and blog images come from ImageKit: open the connection early.
   if (IMAGEKIT_ORIGIN) preconnect(IMAGEKIT_ORIGIN);
+  const branding = await getSiteBranding();
   return (
     <html lang="en-IN" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-page text-ink">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ink focus:shadow">
           Skip to content
         </a>
-        <JsonLd data={siteGraph()} />
-        <Header />
+        <JsonLd data={siteGraph(branding)} />
+        <Header branding={branding} />
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-5">
           {children}
         </main>
-        <Footer />
+        <Footer branding={branding} />
       </body>
     </html>
   );

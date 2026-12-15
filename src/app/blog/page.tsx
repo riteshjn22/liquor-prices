@@ -3,18 +3,20 @@ import { Faq } from "@/components/Blocks";
 import { CategoryChips, categoryMap, PostCards } from "@/components/BlogBlocks";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
-import { SITE_NAME, SITE_URL } from "@/lib/config";
-import { getBlogCategories, getFaqs, getPublishedPosts } from "@/lib/data";
+import { SITE_URL } from "@/lib/config";
+import { getBlogCategories, getFaqs, getPublishedPosts, getSiteBranding } from "@/lib/data";
 import { BLOG_ID, LANGUAGE, ORG_ID, latestDate, pageMetadata, webPageLd } from "@/lib/seo";
 
 const TITLE = "Blog: Liquor Prices, Laws & Guides";
 const DESCRIPTION = "Articles about liquor prices, dry days, excise rules and brands in India.";
 
-export const metadata: Metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/blog" });
+export function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/blog" });
+}
 
 /** Posts are written in the admin (Blog tab). */
 export default async function BlogIndex() {
-  const [posts, categories, faqs] = await Promise.all([getPublishedPosts(), getBlogCategories(), getFaqs("blog")]);
+  const [posts, categories, faqs, { name: siteName }] = await Promise.all([getPublishedPosts(), getBlogCategories(), getFaqs("blog"), getSiteBranding()]);
   const cats = categoryMap(categories);
   return (
     <div>
@@ -37,7 +39,7 @@ export default async function BlogIndex() {
           mainEntity: {
             "@type": "Blog",
             "@id": BLOG_ID,
-            name: `${SITE_NAME} blog`,
+            name: `${siteName} blog`,
             url: `${SITE_URL}/blog`,
             description: DESCRIPTION,
             inLanguage: LANGUAGE,

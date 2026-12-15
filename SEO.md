@@ -21,7 +21,7 @@ All `@id`s are absolute URLs, so search engines can join the pieces (page → si
 
 ## Meta tags (every page)
 
-- Unique `<title>` (with " | Trendswe Liquor Info") and meta description; short blog descriptions are topped up to a useful length
+- Unique `<title>` (with " | Liquor Trends", or the name set in the admin) and meta description; short blog descriptions are topped up to a useful length
 - Canonical URL (absolute, one per page)
 - Open Graph: title, description, URL, type (`article` for posts and the law page, with published / modified time and section), site name, locale `en_IN`, image with size and alt
 - Twitter / X: `summary_large_image` card with title, description, image

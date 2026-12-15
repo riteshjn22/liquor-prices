@@ -1,11 +1,15 @@
 import type { MetadataRoute } from "next";
-import { SITE_NAME, SITE_TAGLINE } from "@/lib/config";
+import { splitSiteName } from "@/lib/config";
+import { getSiteBranding } from "@/lib/data";
 
-export default function manifest(): MetadataRoute.Manifest {
+/** App name for "Add to home screen", from the admin (Pages → Site name). */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { name, tagline } = await getSiteBranding();
   return {
-    name: SITE_NAME,
-    short_name: SITE_NAME.split(" ")[0] || SITE_NAME,
-    description: SITE_TAGLINE,
+    name,
+    // Home-screen label: the full name when it fits under the icon, otherwise its first word.
+    short_name: name.length <= 15 ? name : splitSiteName(name)[0] || name,
+    description: tagline,
     start_url: "/",
     scope: "/",
     display: "standalone",

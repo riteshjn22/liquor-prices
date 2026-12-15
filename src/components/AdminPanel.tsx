@@ -7,6 +7,7 @@ import { DryDayManager } from "./admin/DryDayManager";
 import { FaqManager } from "./admin/FaqManager";
 import { HomeCardsEditor } from "./admin/HomeCardsEditor";
 import { SearchVisibility } from "./admin/SearchVisibility";
+import { SiteBrandingEditor } from "./admin/SiteBrandingEditor";
 import { PagesManager } from "./admin/PagesManager";
 
 type Category = { slug: string; name: string };
@@ -78,6 +79,7 @@ export function AdminPanel({ categories, faqPages }: { categories: Category[]; f
       {tab === "dry-days" && <DryDayManager />}
       {tab === "pages" && (
         <>
+          <SiteBrandingEditor />
           <SearchVisibility />
           <HomeCardsEditor />
           <PagesManager />
