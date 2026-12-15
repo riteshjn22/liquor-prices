@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Faq } from "@/components/Blocks";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { defaultStateFaqs, DRY_DAY_DISCLAIMER, DryDayYearTable, StateGrid, yearsLabel, yearsOf } from "@/components/DryDayBlocks";
+import { defaultStateFaqs, DRY_DAY_DISCLAIMER, DryDaysComingSoon, DryDayYearTable, StateGrid, yearsLabel, yearsOf } from "@/components/DryDayBlocks";
 import { StateToday } from "@/components/DryDayLive";
 import { JsonLd } from "@/components/JsonLd";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SITE_URL } from "@/lib/config";
-import { getDryDays, getFaqs } from "@/lib/data";
+import { getDryDays, getDryDaysEnabled, getFaqs } from "@/lib/data";
 import { DRY_DAY_STATES, DRY_DAY_YEARS, getDryDayState, longDate, type StateDryProfile } from "@/lib/dry-days";
 import { pageMetadata, webPageLd } from "@/lib/seo";
 import type { PublicDryDay } from "@/lib/data";
@@ -44,6 +44,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { state } = await params;
   const s = getDryDayState(state);
   if (!s) return {};
+  // Switched off in the admin: a "Coming soon" page that search engines skip.
+  if (!(await getDryDaysEnabled())) return pageMetadata({ title: `Dry Days in ${s.name}: Coming Soon`, description: `The dry-day calendar for ${s.name} is coming soon.`, path: `/dry-days/${state}`, noindex: true });
   const entries = await getDryDays(state);
   return pageMetadata({ title: titleFor(s, entries), description: descriptionFor(s, entries), path: `/dry-days/${state}` });
 }
@@ -60,6 +62,14 @@ async function StateContent({ params }: Pick<Props, "params">) {
   const { state } = await params;
   const s = getDryDayState(state);
   if (!s) notFound();
+  if (!(await getDryDaysEnabled())) {
+    return (
+      <div>
+        <Breadcrumbs items={[{ name: "Dry Days", href: "/dry-days" }, { name: s.name, href: `/dry-days/${state}` }]} />
+        <DryDaysComingSoon stateName={s.name} />
+      </div>
+    );
+  }
   const [entries, all, adminFaqs] = await Promise.all([getDryDays(state), getDryDays(), getFaqs(`dry-days:${state}`)]);
   const years = pageYears(entries);
   const faqs = adminFaqs.length ? adminFaqs : defaultStateFaqs(s, entries);

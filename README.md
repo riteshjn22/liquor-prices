@@ -90,6 +90,9 @@ The **Dry Days** tab manages the dry-day calendar shown at `/dry-days`, on every
 *Upcoming Dry Days*. Pages are static; the visitor's browser works out "today" in India time, so the answer is right
 every day without a redeploy.
 
+- **Dry Days section On / Off** (top of the tab): **Off** makes `/dry-days` and every state page show "Coming soon"
+  (`noindex`), hides the home page's *Upcoming Dry Days* and drops the pages from the sitemap. The calendar is kept;
+  switch **On** to bring everything back at once. On by default.
 - **Load starter calendar** adds 262 entries for 2026 and 2027 (`src/lib/dry-days-seed.ts`): Republic Day,
   Independence Day and Gandhi Jayanti for every state that sells liquor (**Confirmed**), plus the usual festival dry days
   for Delhi, Tamil Nadu, Maharashtra, Telangana and Kerala (**Expected**). It never overwrites an existing entry.

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Faq } from "@/components/Blocks";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { DRY_DAY_DISCLAIMER, StateGrid, yearsLabel, yearsOf } from "@/components/DryDayBlocks";
+import { DRY_DAY_DISCLAIMER, DryDaysComingSoon, StateGrid, yearsLabel, yearsOf } from "@/components/DryDayBlocks";
 import { IndiaToday } from "@/components/DryDayLive";
 import { JsonLd } from "@/components/JsonLd";
 import { RichText } from "@/components/RichText";
 import { SITE_URL } from "@/lib/config";
-import { getDryDays, getFaqs, getPageContent, type PublicDryDay } from "@/lib/data";
+import { getDryDays, getDryDaysEnabled, getFaqs, getPageContent, type PublicDryDay } from "@/lib/data";
 import { DRY_DAY_STATES, DRY_DAY_YEARS, longDate, weekday } from "@/lib/dry-days";
 import { pageMetadata, webPageLd } from "@/lib/seo";
 
@@ -20,6 +20,8 @@ const DESCRIPTION =
   "Is today a dry day? State-wise list of dry days in India when liquor shops and bars are closed: national holidays, festivals and elections, plus the legal drinking age in every state.";
 
 export async function generateMetadata(): Promise<Metadata> {
+  // Switched off in the admin: a "Coming soon" page that search engines skip.
+  if (!(await getDryDaysEnabled())) return pageMetadata({ title: "Dry Days in India: Coming Soon", description: DESCRIPTION, path: "/dry-days", noindex: true });
   return pageMetadata({ title: titleFor(await getDryDays()), description: DESCRIPTION, path: "/dry-days" });
 }
 
@@ -32,6 +34,14 @@ const DEFAULT_FAQS = [
 ];
 
 export default async function DryDaysPage() {
+  if (!(await getDryDaysEnabled())) {
+    return (
+      <div>
+        <Breadcrumbs items={[{ name: "Dry Days", href: "/dry-days" }]} />
+        <DryDaysComingSoon />
+      </div>
+    );
+  }
   const [entries, about, adminFaqs] = await Promise.all([getDryDays(), getPageContent("dry-days:about"), getFaqs("dry-days")]);
   const ys = years(entries);
   const latest = ys.at(-1)!;

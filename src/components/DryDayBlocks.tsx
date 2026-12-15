@@ -122,3 +122,28 @@ export function defaultStateFaqs(s: StateDryProfile, entries: PublicDryDay[]): {
 
 export const DRY_DAY_DISCLAIMER =
   "Dry days are set by each state's excise department and district administration, and can change at short notice. Entries marked Expected follow the usual practice; check the official order or your local liquor shop before you plan around them.";
+
+/** Shown on /dry-days and every state page while the section is switched off in the admin. */
+export function DryDaysComingSoon({ stateName }: { stateName?: string }) {
+  return (
+    <section className="card mx-auto mt-6 max-w-2xl py-10 text-center">
+      <p className="text-sm font-bold uppercase tracking-wider text-gold">Coming soon</p>
+      <h1 className="mt-2 text-[clamp(26px,4vw,38px)] font-extrabold leading-tight text-navy">{stateName ? `Dry Days in ${stateName}` : "Dry Days in India"}</h1>
+      <p className="mx-auto mt-3 max-w-lg text-muted">
+        We are preparing the dry-day calendar{stateName ? ` for ${stateName}` : " for every state"}: the dates when liquor shops and bars are closed. Please check
+        back soon.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm font-semibold">
+        <Link href="/prices" className="rounded-lg bg-navy px-4 py-2 text-white hover:opacity-90">
+          Liquor prices
+        </Link>
+        <Link href="/law" className="rounded-lg border border-line bg-white px-4 py-2 text-ink hover:border-link">
+          Liquor laws
+        </Link>
+        <Link href="/" className="rounded-lg border border-line bg-white px-4 py-2 text-ink hover:border-link">
+          Home
+        </Link>
+      </div>
+    </section>
+  );
+}

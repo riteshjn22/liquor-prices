@@ -401,6 +401,20 @@ export async function getDryDaysUpdatedAt(): Promise<string | undefined> {
   return doc?.updatedAt;
 }
 
+export const DRY_DAYS_SWITCH_KEY = "feature:dry-days";
+
+/**
+ * The Dry Days section's on/off switch (admin → Dry Days). Off: /dry-days and every state page show
+ * "Coming soon" (noindex), the home page hides its dry-day list and the sitemap leaves them out. On unless switched off.
+ */
+export async function getDryDaysEnabled(): Promise<boolean> {
+  "use cache";
+  cached();
+  const db = await getDb();
+  const doc = await db.collection<{ key: string; enabled?: boolean }>(COLLECTIONS.settings).findOne({ key: DRY_DAYS_SWITCH_KEY }, { projection: { _id: 0, enabled: 1 } });
+  return doc?.enabled !== false;
+}
+
 // ---------------------------------------------------------------- home page
 
 /** The four "Explore Information" cards, with admin edits applied over the defaults. */

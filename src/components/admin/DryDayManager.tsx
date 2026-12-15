@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CLOSED_LABELS, DEFAULT_AREAS, DEFAULT_TIMING, DRY_DAY_STATES, DRY_DAY_YEARS, KIND_LABELS, STATUS_LABELS, weekday } from "@/lib/dry-days";
 import type { DryDay, DryDayClosed, DryDayKind, DryDayStatus } from "@/lib/types";
 import { getJson, Notice, sendJson } from "./api";
+import { DryDaySwitch } from "./DryDaySwitch";
 
 type ListResponse = { entries: DryDay[]; years: number[]; missingStarter: number };
 type Msg = { kind: "ok" | "error"; text: string } | null;
@@ -86,6 +87,7 @@ export function DryDayManager() {
 
   return (
     <>
+      <DryDaySwitch />
       <section className="card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-bold">Dry days calendar</h2>
