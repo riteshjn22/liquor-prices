@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getJson, Notice, sendJson } from "./api";
+import { getJson, Notice, sendJson, uploadImages } from "./api";
 import { BlogCategories, CategoryPill, type CategoryRow } from "./BlogCategories";
 import { RichEditor } from "./RichEditor";
 
@@ -39,6 +39,7 @@ export function BlogManager() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -200,10 +201,36 @@ export function BlogManager() {
             Excerpt <span className="font-normal text-muted">(shown in the blog list)</span>
             <textarea value={form.excerpt} onChange={(e) => set({ excerpt: e.target.value })} rows={2} maxLength={400} className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-normal" />
           </label>
-          <label className="block text-sm font-semibold">
-            Cover image <span className="font-normal text-muted">(ImageKit path like /blog/cover.jpg, or an https:// address; optional)</span>
-            <input value={form.coverImage} onChange={(e) => set({ coverImage: e.target.value })} className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-normal" />
-          </label>
+          <div className="text-sm font-semibold">
+            <label htmlFor="cover-image">Cover image</label>{" "}
+            <span className="font-normal text-muted">(upload one, or type an ImageKit path like /blog/cover.jpg or an https:// address; optional. 1200 × 630 px works best)</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <input id="cover-image" value={form.coverImage} onChange={(e) => set({ coverImage: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 font-normal" />
+              <label className={`cursor-pointer rounded-lg bg-navy px-3 py-2 text-white ${coverBusy ? "pointer-events-none opacity-40" : ""}`}>
+                {coverBusy ? "Uploading…" : "Upload"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setCoverBusy(true);
+                    try {
+                      const [up] = await uploadImages("blog", [file]);
+                      set({ coverImage: up.path });
+                      setMsg({ kind: "ok", text: "Cover uploaded. Save the post to keep it." });
+                    } catch (err) {
+                      setMsg({ kind: "error", text: (err as Error).message });
+                    } finally {
+                      setCoverBusy(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
           <div className="text-sm font-semibold">Post</div>
           <RichEditor key={editorKey} value={form.html} images minHeight={320} onChange={(v) => set({ html: v })} />
           <div className="grid gap-3 sm:grid-cols-2">

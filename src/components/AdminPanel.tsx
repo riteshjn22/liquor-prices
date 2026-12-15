@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
 import { BlogManager } from "./admin/BlogManager";
 import { BrandContentEditor } from "./admin/BrandContentEditor";
+import { CategoryImages } from "./admin/CategoryImages";
 import { DryDayManager } from "./admin/DryDayManager";
 import { FaqManager } from "./admin/FaqManager";
 import { HomeCardsEditor } from "./admin/HomeCardsEditor";
@@ -11,7 +13,7 @@ import { SiteBrandingEditor } from "./admin/SiteBrandingEditor";
 import { PagesManager } from "./admin/PagesManager";
 
 type Category = { slug: string; name: string };
-type BrandRow = { key: string; category: string; name: string; enabled: boolean; featured: boolean; priceText: string; priceNote: string; products: number; statePrices: number };
+type BrandRow = { key: string; category: string; name: string; enabled: boolean; featured: boolean; image: string; priceText: string; priceNote: string; products: number; statePrices: number };
 
 /** How many popular brands the home page shows (see getPopularBrands). */
 const HOME_POPULAR_LIMIT = 12;
@@ -75,7 +77,12 @@ export function AdminPanel({ categories, faqPages }: { categories: Category[]; f
           </button>
         ))}
       </nav>
-      {tab === "brands" && <BrandManager categories={categories} reloadKey={reloadKey} />}
+      {tab === "brands" && (
+        <>
+          <CategoryImages />
+          <BrandManager categories={categories} reloadKey={reloadKey} />
+        </>
+      )}
       {tab === "dry-days" && <DryDayManager />}
       {tab === "pages" && (
         <>
@@ -114,7 +121,7 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [status, setStatus] = useState<"" | "on" | "off" | "popular">("");
+  const [status, setStatus] = useState<"" | "on" | "off" | "popular" | "no-image">("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -140,7 +147,7 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
     return (brands ?? []).filter(
       (b) =>
         (!cat || b.category === cat) &&
-        (!status || (status === "popular" ? b.featured : (status === "on") === b.enabled)) &&
+        (!status || (status === "popular" ? b.featured : status === "no-image" ? !b.image : (status === "on") === b.enabled)) &&
         words.every((w) => b.name.toLowerCase().includes(w) || b.key.includes(w)),
     );
   }, [brands, q, cat, status]);
@@ -204,11 +211,12 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
             </option>
           ))}
         </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value as "" | "on" | "off" | "popular")} className="rounded-lg border border-line px-2 py-1.5 text-sm">
+        <select value={status} onChange={(e) => setStatus(e.target.value as "" | "on" | "off" | "popular" | "no-image")} className="rounded-lg border border-line px-2 py-1.5 text-sm">
           <option value="">Enabled and disabled</option>
           <option value="on">Enabled only</option>
           <option value="off">Disabled only</option>
           <option value="popular">★ Popular only</option>
+          <option value="no-image">Without an image</option>
         </select>
         <div className="ml-auto flex flex-wrap gap-2">
           <button onClick={() => setEnabled(targetKeys, true)} disabled={!shown.length || saving} className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
@@ -231,7 +239,14 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
       </div>
 
       {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-      {editing && <BrandContentEditor key={editing} brandKey={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <BrandContentEditor
+          key={editing}
+          brandKey={editing}
+          onClose={() => setEditing(null)}
+          onImageSaved={(image) => setBrands((all) => all?.map((b) => (b.key === editing ? { ...b, image } : b)) ?? all)}
+        />
+      )}
       {!brands && !error && <p className="mt-4 text-sm text-muted">Loading brands…</p>}
       {brands && brands.length === 0 && (
         <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -297,17 +312,36 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
                     </button>
                   </td>
                   <td>
-                    {b.enabled ? (
-                      <a href={`/prices/${b.key}`} target="_blank" rel="noopener" className="font-semibold text-ink hover:text-link hover:underline">
-                        {b.name}
-                      </a>
-                    ) : (
-                      <span className="font-semibold">{b.name}</span>
-                    )}
-                    <span className="block text-xs text-muted">{b.key}</span>
-                    <button type="button" onClick={() => setEditing(b.key)} className="mt-0.5 text-xs font-semibold text-link hover:underline">
-                      ✎ Edit content
-                    </button>
+                    <div className="flex items-start gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(b.key)}
+                        title={b.image ? "Change the image" : "Add an image"}
+                        className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-white text-[10px] leading-tight text-slate-400 hover:border-link"
+                      >
+                        {b.image && imageKitEnabled ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- ImageKit resizes
+                          <img src={imageKitUrl(b.image, 80, 80)} alt="" width={40} height={40} loading="lazy" className="h-full w-full object-contain" />
+                        ) : b.image ? (
+                          "✓"
+                        ) : (
+                          "+ img"
+                        )}
+                      </button>
+                      <div>
+                        {b.enabled ? (
+                          <a href={`/prices/${b.key}`} target="_blank" rel="noopener" className="font-semibold text-ink hover:text-link hover:underline">
+                            {b.name}
+                          </a>
+                        ) : (
+                          <span className="font-semibold">{b.name}</span>
+                        )}
+                        <span className="block text-xs text-muted">{b.key}</span>
+                        <button type="button" onClick={() => setEditing(b.key)} className="mt-0.5 text-xs font-semibold text-link hover:underline">
+                          ✎ Edit image &amp; content
+                        </button>
+                      </div>
+                    </div>
                   </td>
                   <td className="hidden sm:table-cell">{b.category}</td>
                   <td className="hidden whitespace-nowrap md:table-cell">

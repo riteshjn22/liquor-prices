@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { getJson, Notice, sendJson } from "./api";
+import { ImageUpload } from "./ImageUpload";
 import { RichEditor } from "./RichEditor";
 
-/** The content block shown above "<Brand> Price State-wise" on a brand page. */
-export function BrandContentEditor({ brandKey, onClose }: { brandKey: string; onClose: () => void }) {
-  const [brand, setBrand] = useState<{ key: string; name: string; description: string } | null>(null);
+type AdminBrand = { key: string; name: string; description: string; image: string };
+
+/** A brand's bottle photo and the content block shown above "<Brand> Price State-wise" on its page. */
+export function BrandContentEditor({ brandKey, onClose, onImageSaved }: { brandKey: string; onClose: () => void; onImageSaved?: (image: string) => void }) {
+  const [brand, setBrand] = useState<AdminBrand | null>(null);
   const [html, setHtml] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -14,7 +17,7 @@ export function BrandContentEditor({ brandKey, onClose }: { brandKey: string; on
 
   useEffect(() => {
     let alive = true;
-    getJson<{ brand: { key: string; name: string; description: string } }>(`/api/admin/brands?key=${encodeURIComponent(brandKey)}`)
+    getJson<{ brand: AdminBrand }>(`/api/admin/brands?key=${encodeURIComponent(brandKey)}`)
       .then((r) => {
         if (!alive) return;
         setBrand(r.brand);
@@ -40,6 +43,13 @@ export function BrandContentEditor({ brandKey, onClose }: { brandKey: string; on
     }
   };
 
+  const saveImage = async (image: string | null) => {
+    await sendJson("/api/admin/brands", "POST", { keys: [brandKey], image });
+    setBrand((b) => (b ? { ...b, image: image ?? "" } : b));
+    onImageSaved?.(image ?? "");
+    setMsg({ kind: "ok", text: image ? "Image saved. The brand page and brand cards now show it." : "Image removed. The brand page shows the default bottle picture." });
+  };
+
   const close = () => {
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
     onClose();
@@ -48,7 +58,7 @@ export function BrandContentEditor({ brandKey, onClose }: { brandKey: string; on
   return (
     <div className="mt-4 rounded-xl border-2 border-navy/20 bg-[#fbfcfe] p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-bold">Content for {brand?.name ?? brandKey}</h3>
+        <h3 className="font-bold">Image and content for {brand?.name ?? brandKey}</h3>
         <span className="flex gap-3 text-sm">
           <a href={`/prices/${brandKey}`} target="_blank" rel="noopener" className="text-link hover:underline">
             View page ↗
@@ -58,7 +68,22 @@ export function BrandContentEditor({ brandKey, onClose }: { brandKey: string; on
           </button>
         </span>
       </div>
-      <p className="mt-1 mb-3 text-xs text-muted">Shown on the brand page above the state-wise price table. Same as the “Description” column in the Excel Brands sheet.</p>
+      {brand && (
+        <div className="mt-3 rounded-lg border border-line bg-white p-3">
+          <ImageUpload
+            key={brand.key}
+            purpose="brand"
+            uploadKey={brand.key}
+            value={brand.image}
+            onSave={saveImage}
+            label="Bottle image"
+            hint="Shown on the brand page and in brand cards (Popular Brands, similar brands). A square photo on a plain background works best (JPG, PNG or WebP, up to 4 MB). Saved as soon as it uploads."
+          />
+        </div>
+      )}
+      <p className="mt-4 mb-3 text-xs text-muted">
+        <b className="text-ink">Content</b>: shown on the brand page above the state-wise price table. Same as the “Description” column in the Excel Brands sheet.
+      </p>
       {brand ? (
         <RichEditor
           key={brand.key}

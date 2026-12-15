@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatRange } from "@/lib/brand-match";
 import { getCategory } from "@/lib/categories";
 import { formatDate, formatINR } from "@/lib/format";
+import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
 import { stateName } from "@/lib/states";
 import type { BrandPriceChange, BrandSummary, CategorySummary } from "@/lib/types";
 import { BrandImage } from "./BrandImage";
@@ -82,15 +83,38 @@ export function BrandCards({ brands }: { brands: BrandSummary[] }) {
   );
 }
 
+/** The category's uploaded image (admin → Brands → Category images), or its emoji. Decorative: the name is always next to it. */
+export function CategoryIcon({ category, size, className = "" }: { category: { emoji: string; image?: string }; size: number; className?: string }) {
+  if (category.image && imageKitEnabled) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- ImageKit resizes; skip Vercel's optimiser quota
+      <img
+        src={imageKitUrl(category.image, size, size)}
+        srcSet={`${imageKitUrl(category.image, size, size)} 1x, ${imageKitUrl(category.image, size * 2, size * 2)} 2x`}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className={`block object-contain ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span className={`block ${className}`} aria-hidden>
+      {category.emoji}
+    </span>
+  );
+}
+
 export function CategoryTiles({ categories, showCount = true }: { categories: CategorySummary[]; showCount?: boolean }) {
   return (
     <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
       {categories.map((c) => (
         <li key={c.slug}>
           <Link href={`/prices/${c.slug}`} className="card-hover block rounded-2xl border border-line bg-white px-2 py-3 text-center">
-            <span className="block text-[32px] leading-tight" aria-hidden>
-              {c.emoji}
-            </span>
+            <CategoryIcon category={c} size={40} className="mx-auto text-[32px] leading-tight" />
             <strong className="block text-[15px]">{c.name}</strong>
             {showCount && <span className="text-xs text-muted">{c.brandCount} brands</span>}
           </Link>

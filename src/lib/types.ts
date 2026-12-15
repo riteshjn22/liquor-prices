@@ -170,6 +170,8 @@ export type CategorySummary = {
   name: string;
   emoji: string;
   brandCount: number;
+  /** ImageKit path uploaded in the admin (Brands tab → Category images); the emoji is shown without one. */
+  image?: string;
 };
 
 export type PriceChange = {

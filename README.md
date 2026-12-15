@@ -124,7 +124,9 @@ iframes from other sites are removed. Images and media must use https addresses 
 
 | Where | What |
 |---|---|
-| Brands → **✎ Edit content** | Content block shown above “Price State-wise” on the brand page (also the Excel *Description* column) |
+| Brands → **✎ Edit image & content** | **Bottle image**: upload, replace or remove (saved straight away; JPG/PNG/WebP/GIF/AVIF up to 4 MB). Content block shown above “Price State-wise” on the brand page (also the Excel *Description* column). Filter **Without an image** lists the brands still missing one |
+| Brands → **Category images** | One image per category (Whisky, Beer…), shown on the category tiles (home, `/prices`) and at the top of the category page. Without one the emoji is shown |
+| Images in the editor | Every content editor has an **Upload** tab in its image dialog; you can also drag or paste an image into the text. Images are stored in ImageKit under `/uploads/content/` and inserted at up to 1200 px wide. The blog post form also has an **Upload** button for the cover image |
 | **Pages → Site name** | The site name and tagline shown in the header, footer, page titles ("Old Monk Price in India \| Liquor Trends"), share images and Google structured data. The first word shows in white, the rest in gold. Saving refreshes every page; an empty box goes back to the default |
 | **Pages → Search engines** | One switch for the whole site: **Index** (visible to Google) or **Noindex** (hidden: every page gets `noindex, nofollow`, the sitemap is emptied and robots.txt drops the sitemap link; crawling stays allowed so Google can read the noindex). Use Noindex while testing on the vercel.app address |
 | **Pages** | Home page **Explore Information** cards (Dry Days, Laws & Rules, Price Information, Awareness): title, short text and link, which can be a page here (`/blog/category/dry-days`) or an https:// address. `/prices` About section (hidden until written), each category's About section (default text until written), the `/law` page (heading + content; “coming soon” and `noindex` until written). Also in the Excel *Page content* sheet |
@@ -209,9 +211,10 @@ git push -u origin main
    | `ADMIN_USER` | admin login name (default `admin`) |
    | `ADMIN_PASSWORD` | password for `/admin` (8+ characters; without it the admin is switched off) |
    | `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` | optional, see ImageKit below |
+   | `IMAGEKIT_PRIVATE_KEY` | optional, needed for image upload in the admin (see ImageKit below). Server only: never sent to the browser |
    | `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` | optional, search console ownership codes |
 
-   Do **not** add `IMAGEKIT_PRIVATE_KEY` or `SITE_URL_FOR_REVALIDATE` to Vercel: they are only for scripts on your computer.
+   Do **not** add `SITE_URL_FOR_REVALIDATE` to Vercel: it is only for scripts on your computer.
 
 3. Deploy. `vercel.json` already:
    - runs functions in **Mumbai (`bom1`)**, close to the Delhi server and to Atlas;
@@ -224,16 +227,20 @@ git push -u origin main
 > Changing `NEXT_PUBLIC_*` variables needs a redeploy, because they are baked in at build time.
 > Brands added in the admin after a deploy get their pages on the first visit (then cached), no redeploy needed.
 
-### 4. ImageKit (optional brand photos)
+### 4. ImageKit (brand, category and content images)
 
-Pages show a built-in bottle illustration until a photo is linked.
+Pages show a built-in bottle illustration (brands) or an emoji (categories) until an image is added.
 
-1. Copy your **URL endpoint** (Developer options) into `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` on Vercel and in `.env.local`.
-2. Upload photos named after the brand page URL: `/brands/<category>/<brand-slug>.jpg`,
-   e.g. `/brands/rum/old-monk.jpg` for `/prices/rum/old-monk`.
-3. Put your **private key** in `.env.local` only (`IMAGEKIT_PRIVATE_KEY`; never add it to Vercel), then run
-   `npm run images:link`. Set `SITE_URL_FOR_REVALIDATE=https://your-domain.com` too, so the live site refreshes right away.
+1. In ImageKit → **Developer options**, copy the **URL endpoint** into `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT`
+   and the **private key** into `IMAGEKIT_PRIVATE_KEY`, on Vercel and in `.env.local`. Redeploy after adding them.
+2. Upload images from the admin (see the admin table above). They go to ImageKit under `/uploads/`:
+   `/uploads/brands/<category>/`, `/uploads/categories/`, `/uploads/content/<year-month>/` and `/uploads/blog/`.
+   The private key stays on the server; the browser only talks to `/api/admin/upload`, behind the admin login.
 
+Bulk alternative: upload photos in ImageKit named after the brand page URL, `/brands/<category>/<brand-slug>.jpg`
+(e.g. `/brands/rum/old-monk.jpg` for `/prices/rum/old-monk`), then run `npm run images:link` on your computer.
+Set `SITE_URL_FOR_REVALIDATE=https://your-domain.com` too, so the live site refreshes right away. The script only
+touches images under `/brands/`; it replaces an admin upload when the same brand has a `/brands/` photo.
 You can also type an image path in the Brands sheet of the admin Excel.
 
 ### 5. Optional manual sync (GitHub Actions)

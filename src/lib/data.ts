@@ -94,7 +94,19 @@ export async function getCategorySummaries(): Promise<CategorySummary[]> {
     .aggregate<{ _id: string; n: number }>([{ $match: ENABLED }, { $group: { _id: "$category", n: { $sum: 1 } } }])
     .toArray();
   const map = new Map(counts.map((c) => [c._id, c.n]));
-  return CATEGORIES.map((c) => ({ slug: c.slug, name: c.name, emoji: c.emoji, brandCount: map.get(c.slug) ?? 0 }));
+  const images = await getCategoryImages();
+  return CATEGORIES.map((c) => ({ slug: c.slug, name: c.name, emoji: c.emoji, brandCount: map.get(c.slug) ?? 0, ...(images[c.slug] ? { image: images[c.slug] } : {}) }));
+}
+
+export const CATEGORY_IMAGES_KEY = "categories:images";
+
+/** Category images uploaded in the admin (Brands tab → Category images), by category slug. */
+export async function getCategoryImages(): Promise<Record<string, string>> {
+  "use cache";
+  cached();
+  const db = await getDb();
+  const doc = await db.collection<{ key: string; images?: Record<string, string> }>(COLLECTIONS.settings).findOne({ key: CATEGORY_IMAGES_KEY }, { projection: { _id: 0, images: 1 } });
+  return doc?.images ?? {};
 }
 
 export async function getBrandsByCategory(category: string): Promise<BrandSummary[]> {

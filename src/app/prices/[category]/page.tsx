@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BrandRows, Faq } from "@/components/Blocks";
+import { BrandRows, CategoryIcon, Faq } from "@/components/Blocks";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RichText } from "@/components/RichText";
 import { CATEGORIES, getCategory } from "@/lib/categories";
 import { SITE_URL } from "@/lib/config";
-import { getBrandsByCategory, getFaqs, getPageContent } from "@/lib/data";
+import { getBrandsByCategory, getCategoryImages, getFaqs, getPageContent } from "@/lib/data";
 import { pageMetadata, webPageLd } from "@/lib/seo";
 import type { BrandSummary } from "@/lib/types";
 
@@ -52,7 +52,8 @@ async function CategoryContent({ params }: Pick<Props, "params">) {
   const { category } = await params;
   const cat = getCategory(category);
   if (!cat) notFound();
-  const [brands, about, faqs] = await Promise.all([getBrandsByCategory(category), getPageContent(`category:${category}:about`), getFaqs(`category:${category}`)]);
+  const [brands, about, faqs, images] = await Promise.all([getBrandsByCategory(category), getPageContent(`category:${category}:about`), getFaqs(`category:${category}`), getCategoryImages()]);
+  const image = images[category];
   const lower = cat.name.toLowerCase();
 
   const groups = new Map<string, BrandSummary[]>();
@@ -65,12 +66,19 @@ async function CategoryContent({ params }: Pick<Props, "params">) {
   return (
     <div>
       <Breadcrumbs items={[{ name: "Liquor Prices", href: "/prices" }, { name: cat.name, href: `/prices/${category}` }]} />
-      <section className="pt-5 pb-4">
-        <h1 className="text-[clamp(27px,4vw,40px)] font-extrabold leading-tight text-navy">{cat.name} Prices in India</h1>
-        <p className="mt-2 max-w-3xl text-muted">
-          Browse {brands.length} {lower} brands and compare their price ranges. Open a brand to see prices for each variant and
-          bottle size, state by state.
-        </p>
+      <section className="flex items-center gap-4 pt-5 pb-4">
+        {image && (
+          <span className="hidden shrink-0 overflow-hidden rounded-2xl border border-line bg-white p-1.5 sm:block">
+            <CategoryIcon category={{ emoji: cat.emoji, image }} size={88} />
+          </span>
+        )}
+        <div>
+          <h1 className="text-[clamp(27px,4vw,40px)] font-extrabold leading-tight text-navy">{cat.name} Prices in India</h1>
+          <p className="mt-2 max-w-3xl text-muted">
+            Browse {brands.length} {lower} brands and compare their price ranges. Open a brand to see prices for each variant and
+            bottle size, state by state.
+          </p>
+        </div>
       </section>
       <div className="note mb-6">
         <strong>Price information:</strong> each range runs from the lowest to the highest listed price across states and bottle

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { Faq } from "@/components/Blocks";
+import { CategoryIcon, Faq } from "@/components/Blocks";
 import { JsonLd } from "@/components/JsonLd";
 import { RichText } from "@/components/RichText";
 import { CATEGORIES } from "@/lib/categories";
@@ -18,7 +18,7 @@ export function generateMetadata(): Promise<Metadata> {
 
 export default async function PricesPage() {
   const [summaries, about, faqs] = await Promise.all([getCategorySummaries(), getPageContent("prices:about"), getFaqs("prices")]);
-  const counts = new Map(summaries.map((c) => [c.slug, c.brandCount]));
+  const bySlug = new Map(summaries.map((c) => [c.slug, c]));
   return (
     <div>
       <Breadcrumbs items={[{ name: "Liquor Prices", href: "/prices" }]} />
@@ -37,13 +37,13 @@ export default async function PricesPage() {
           {CATEGORIES.map((c) => (
             <Link key={c.slug} href={`/prices/${c.slug}`} className="card card-hover block !p-4 sm:!p-5">
               <div className="mb-2 flex items-center gap-3">
-                <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-tile text-2xl">
-                  {c.emoji}
+                <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-tile text-2xl">
+                  <CategoryIcon category={{ emoji: c.emoji, image: bySlug.get(c.slug)?.image }} size={40} />
                 </span>
                 <h3 className="text-lg font-bold sm:text-xl">{c.name} Prices</h3>
               </div>
               <p className="mb-3 text-sm text-muted">
-                {c.blurb} <span className="whitespace-nowrap">{counts.get(c.slug) ?? 0} brands.</span>
+                {c.blurb} <span className="whitespace-nowrap">{bySlug.get(c.slug)?.brandCount ?? 0} brands.</span>
               </p>
               <span className="text-sm font-bold text-link">Explore {c.name} ›</span>
             </Link>
