@@ -12,6 +12,17 @@ export function imageKitUrl(path: string, width: number, height?: number): strin
   return `${ENDPOINT}/tr:${tr}${clean}`;
 }
 
+/**
+ * True when a brand image is a drawn placeholder ("…/bira-91-placeholder_x1y2.png", made by the admin's
+ * bulk image tool), not a real bottle photo. Placeholders are shown to visitors but kept out of
+ * structured data and the image sitemap.
+ */
+export function isPlaceholderImage(path?: string | null): boolean {
+  if (!path) return false;
+  const file = path.split("?")[0].split("/").pop() || "";
+  return /-placeholder/i.test(file);
+}
+
 /** Conventional upload location for a brand image (see scripts/link-images.ts). */
 export function brandImageFolder(state: string, typeSlug: string): string {
   return `/brands/${state}/${typeSlug}`;

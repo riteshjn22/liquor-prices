@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
+import { imageKitEnabled, imageKitUrl, isPlaceholderImage } from "@/lib/imagekit";
 import { BlogManager } from "./admin/BlogManager";
 import { BrandContentEditor } from "./admin/BrandContentEditor";
 import BulkBrandImages from "./admin/BulkBrandImages";
@@ -149,7 +149,7 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
     return (brands ?? []).filter(
       (b) =>
         (!cat || b.category === cat) &&
-        (!status || (status === "popular" ? b.featured : status === "no-image" ? !b.image : (status === "on") === b.enabled)) &&
+        (!status || (status === "popular" ? b.featured : status === "no-image" ? !b.image || isPlaceholderImage(b.image) : (status === "on") === b.enabled)) &&
         words.every((w) => b.name.toLowerCase().includes(w) || b.key.includes(w)),
     );
   }, [brands, q, cat, status]);
@@ -218,7 +218,7 @@ function BrandManager({ categories, reloadKey }: { categories: Category[]; reloa
           <option value="on">Enabled only</option>
           <option value="off">Disabled only</option>
           <option value="popular">★ Popular only</option>
-          <option value="no-image">Without an image</option>
+          <option value="no-image">Without a photo (incl. placeholders)</option>
         </select>
         <div className="ml-auto flex flex-wrap gap-2">
           <button onClick={() => setEnabled(targetKeys, true)} disabled={!shown.length || saving} className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">

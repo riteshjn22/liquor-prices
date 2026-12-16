@@ -31,7 +31,8 @@ export async function POST(request: Request) {
     const m = key.match(/^([a-z0-9-]+)\/([a-z0-9-]+)$/);
     if (!m || !getCategory(m[1])) return Response.json({ error: "Unknown brand." }, { status: 400 });
     folder = `/uploads/brands/${m[1]}`;
-    name = () => m[2];
+    // A drawn placeholder from the bulk image tool keeps "-placeholder" in its name, so it can be told apart from a photo.
+    name = (f) => (/-placeholder\.[a-z0-9]+$/i.test(f.name) ? `${m[2]}-placeholder` : m[2]);
   } else if (purpose === "category") {
     if (!getCategory(key)) return Response.json({ error: "Unknown category." }, { status: 400 });
     folder = "/uploads/categories";

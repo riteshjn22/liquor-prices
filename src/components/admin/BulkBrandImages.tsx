@@ -21,11 +21,16 @@
  * The photo is downloaded in the browser (the site must allow it, as Wikimedia Commons does),
  * converted the same way, and listed for upload. Credits are collected so you can publish them.
  *
+ * "Make placeholders": draws a plain bottle (shape by category) with the brand name underneath for every
+ * brand that has no image yet. Placeholder files are saved as <slug>-placeholder.png, so the tool still
+ * counts those brands as missing a photo and a real photo uploaded later replaces the placeholder.
+ *
  * Usage: render <BulkBrandImages onDone={reloadBrands} /> in the Brands tab of the admin.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, DragEvent } from "react";
+import { isPlaceholderImage } from "@/lib/imagekit";
 
 type Brand = {
   key: string;
@@ -47,6 +52,7 @@ type Item = {
   message: string;
   source?: string; // link the photo came from
   credit?: string; // attribution line for that photo
+  placeholder?: boolean; // drawn here, saved as <slug>-placeholder.png
 };
 
 const MAX_SIDE = 1000; // px, final PNG is at most 1000 x 1000
@@ -284,6 +290,162 @@ export async function toBrandPng(file: File, removeWhite: boolean): Promise<Blob
 }
 
 /* ------------------------------------------------------------------ */
+/* Placeholders                                                        */
+/* ------------------------------------------------------------------ */
+
+/** True when a saved image is one of the drawn placeholders, not a real photo. Shared with the site pages. */
+const isPlaceholder = isPlaceholderImage;
+
+type BottleShape = {
+  color: string;
+  edge: string;
+  bodyW: number;
+  bodyTop: number;
+  neckW: number;
+  neckTop: number;
+  capH: number;
+  radius: number;
+  cap: string;
+};
+
+const BOTTLES: Record<string, BottleShape> = {
+  whisky: { color: "#a0612a", edge: "#6b3d14", bodyW: 270, bodyTop: 330, neckW: 74, neckTop: 170, capH: 62, radius: 26, cap: "#2b2118" },
+  rum: { color: "#6b3118", edge: "#3f1a0b", bodyW: 250, bodyTop: 350, neckW: 70, neckTop: 160, capH: 60, radius: 60, cap: "#1f1a17" },
+  brandy: { color: "#b5522a", edge: "#7a3214", bodyW: 300, bodyTop: 380, neckW: 70, neckTop: 190, capH: 58, radius: 110, cap: "#3a1d10" },
+  vodka: { color: "#dde8ee", edge: "#8ea4b1", bodyW: 190, bodyTop: 300, neckW: 64, neckTop: 120, capH: 56, radius: 22, cap: "#58707e" },
+  beer: { color: "#7d4a12", edge: "#4d2c08", bodyW: 170, bodyTop: 420, neckW: 58, neckTop: 170, capH: 34, radius: 22, cap: "#b8a26a" },
+  wine: { color: "#4a1020", edge: "#2a0711", bodyW: 190, bodyTop: 390, neckW: 58, neckTop: 110, capH: 120, radius: 20, cap: "#8c6b2e" },
+};
+
+function wrapName(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width <= maxW || !line) line = test;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length <= maxLines ? lines : [];
+}
+
+/** Draws a 1000 x 1000 placeholder: a plain bottle for the category (blank label) with the brand name below. */
+export async function makePlaceholderPng(name: string, category: string): Promise<Blob> {
+  const S = 1000;
+  const c = document.createElement("canvas");
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("This browser can't draw images.");
+  const b = BOTTLES[category] ?? BOTTLES.whisky;
+  const cx = S / 2;
+  const bottom = 740;
+  const halfB = b.bodyW / 2;
+  const halfN = b.neckW / 2;
+  const shoulder = Math.min(140, (b.bodyTop - b.neckTop) * 0.55);
+  const r = Math.min(b.radius, halfB);
+
+  // bottle outline
+  const path = new Path2D();
+  path.moveTo(cx - halfN, b.neckTop);
+  path.lineTo(cx - halfN, b.bodyTop - shoulder);
+  path.bezierCurveTo(cx - halfN, b.bodyTop - shoulder * 0.35, cx - halfB, b.bodyTop - shoulder * 0.45, cx - halfB, b.bodyTop);
+  path.lineTo(cx - halfB, bottom - r);
+  path.quadraticCurveTo(cx - halfB, bottom, cx - halfB + r, bottom);
+  path.lineTo(cx + halfB - r, bottom);
+  path.quadraticCurveTo(cx + halfB, bottom, cx + halfB, bottom - r);
+  path.lineTo(cx + halfB, b.bodyTop);
+  path.bezierCurveTo(cx + halfB, b.bodyTop - shoulder * 0.45, cx + halfN, b.bodyTop - shoulder * 0.35, cx + halfN, b.bodyTop - shoulder);
+  path.lineTo(cx + halfN, b.neckTop);
+  path.closePath();
+
+  // soft shadow on the ground
+  ctx.fillStyle = "rgba(0,0,0,0.08)";
+  ctx.beginPath();
+  ctx.ellipse(cx, bottom + 6, halfB * 1.05, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const grad = ctx.createLinearGradient(cx - halfB, 0, cx + halfB, 0);
+  grad.addColorStop(0, b.edge);
+  grad.addColorStop(0.35, b.color);
+  grad.addColorStop(0.7, b.color);
+  grad.addColorStop(1, b.edge);
+  ctx.fillStyle = grad;
+  ctx.fill(path);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = b.edge;
+  ctx.stroke(path);
+
+  // glass highlight
+  ctx.save();
+  ctx.clip(path);
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fillRect(cx - halfB + b.bodyW * 0.14, b.bodyTop - shoulder * 0.6, b.bodyW * 0.07, bottom - b.bodyTop + shoulder * 0.4);
+  ctx.restore();
+
+  // cap
+  ctx.fillStyle = b.cap;
+  ctx.beginPath();
+  ctx.roundRect(cx - halfN - 6, b.neckTop - 10, b.neckW + 12, b.capH, 8);
+  ctx.fill();
+
+  // blank label (deliberately no text, so it is not mistaken for the real label)
+  const labelW = b.bodyW * 0.8;
+  const labelTop = b.bodyTop + (bottom - b.bodyTop) * 0.22;
+  const labelH = (bottom - b.bodyTop) * 0.42;
+  ctx.fillStyle = "#f4ede0";
+  ctx.strokeStyle = "rgba(0,0,0,0.15)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(cx - labelW / 2, labelTop, labelW, labelH, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.fillRect(cx - labelW * 0.3, labelTop + labelH * 0.35, labelW * 0.6, 10);
+  ctx.fillRect(cx - labelW * 0.2, labelTop + labelH * 0.55, labelW * 0.4, 8);
+
+  // brand name under the bottle
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#1f2937";
+  const fontFor = (px: number) => `700 ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  let size = 88;
+  let lines: string[] = [];
+  // one line if it fits at 56 px or more, otherwise two lines at up to 64 px
+  for (size = 88; size >= 56; size -= 4) {
+    ctx.font = fontFor(size);
+    lines = wrapName(ctx, name, 900, 1);
+    if (lines.length) break;
+  }
+  if (!lines.length) {
+    for (size = 64; size >= 36; size -= 4) {
+      ctx.font = fontFor(size);
+      lines = wrapName(ctx, name, 900, 2);
+      if (lines.length) break;
+    }
+  }
+  if (!lines.length) {
+    size = 36;
+    ctx.font = fontFor(size);
+    lines = [name];
+  }
+  const lineH = size * 1.1;
+  const first = 770 + size * 0.9;
+  lines.forEach((l, i) => ctx.fillText(l, cx, first + i * lineH, 920));
+  ctx.font = `500 30px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.fillStyle = "#6b7280";
+  ctx.fillText("Bottle photo coming soon", cx, first + (lines.length - 1) * lineH + 46);
+
+  const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Couldn't make a PNG.");
+  return blob;
+}
+
+/* ------------------------------------------------------------------ */
 /* Files from a drop or a picker                                       */
 /* ------------------------------------------------------------------ */
 
@@ -349,12 +511,12 @@ async function fetchBrands(): Promise<Brand[]> {
   return (json.brands ?? []) as Brand[];
 }
 
-async function uploadBrandImage(brandKey: string, png: Blob): Promise<string> {
+async function uploadBrandImage(brandKey: string, png: Blob, placeholder = false): Promise<string> {
   const form = new FormData();
   form.set("purpose", "brand");
   form.set("key", brandKey);
   const slug = brandKey.split("/").pop() || "brand";
-  form.append("file", new File([png], `${slug}.png`, { type: "image/png" }));
+  form.append("file", new File([png], `${slug}${placeholder ? "-placeholder" : ""}.png`, { type: "image/png" }));
   const up = await fetch("/api/admin/upload", { method: "POST", body: form });
   const upJson = await up.json().catch(() => ({}));
   const path: string | undefined = upJson.files?.[0]?.path;
@@ -542,10 +704,45 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
     .filter((i) => i.status === "done" && i.credit)
     .map((i) => `${index.byKey.get(i.brandKey)?.name ?? i.brandKey}: ${i.credit}${i.source ? ` (${i.source})` : ""}`);
 
-  const existing = (key: string) => !!index.byKey.get(key)?.image;
+  const currentImage = (key: string) => index.byKey.get(key)?.image || "";
+  const existing = (key: string) => {
+    const img = currentImage(key);
+    return !!img && !isPlaceholder(img);
+  };
+
+  const makePlaceholders = async () => {
+    const queued = new Set(items.filter((i) => i.status !== "error").map((i) => i.brandKey));
+    const targets = brands.filter((b) => !b.image && !queued.has(b.key));
+    if (targets.length === 0) return;
+    const fresh: Item[] = targets.map((b, n) => ({
+      id: `${Date.now()}-ph-${n}`,
+      path: `${b.name} (placeholder)`,
+      png: null,
+      previewUrl: "",
+      brandKey: b.key,
+      candidates: [],
+      status: "preparing",
+      message: "",
+      placeholder: true,
+    }));
+    setItems((list) => [...list, ...fresh]);
+    setBusy("preparing");
+    setProgress({ done: 0, total: fresh.length });
+    for (let n = 0; n < fresh.length; n++) {
+      try {
+        const png = await makePlaceholderPng(targets[n].name, targets[n].category);
+        update(fresh[n].id, { png, previewUrl: URL.createObjectURL(png), status: "ready" });
+      } catch (e) {
+        update(fresh[n].id, { status: "error", message: (e as Error).message });
+      }
+      setProgress({ done: n + 1, total: fresh.length });
+    }
+    setBusy("");
+  };
   const blockedReason = (i: Item): string => {
     if (!i.brandKey) return i.candidates.length > 1 ? "Pick which brand" : "No brand matched";
     if ((keyCounts.get(i.brandKey) ?? 0) > 1) return "Two files for this brand";
+    if (i.placeholder && currentImage(i.brandKey)) return "Brand already has an image";
     if (skipExisting && existing(i.brandKey)) return "Brand already has an image";
     return "";
   };
@@ -564,7 +761,7 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
         if (!item) return;
         update(item.id, { status: "uploading", message: "" });
         try {
-          await uploadBrandImage(item.brandKey, item.png as Blob);
+          await uploadBrandImage(item.brandKey, item.png as Blob, !!item.placeholder);
           update(item.id, { status: "done", message: "Saved" });
         } catch (e) {
           update(item.id, { status: "error", message: (e as Error).message });
@@ -592,7 +789,7 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
   };
 
   const downloadChecklist = () => {
-    const missing = brands.filter((b) => !b.image);
+    const missing = brands.filter((b) => !b.image || isPlaceholder(b.image));
     const csvCell = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const rows = [
       ["brand", "category", "key", "file name to use"],
@@ -606,7 +803,9 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const withImage = brands.filter((b) => b.image).length;
+  const withImage = brands.filter((b) => b.image && !isPlaceholder(b.image)).length;
+  const withPlaceholder = brands.filter((b) => isPlaceholder(b.image)).length;
+  const noImage = brands.filter((b) => !b.image).length;
   const finished = items.filter((i) => i.status === "done").length;
   const failed = items.filter((i) => i.status === "error").length;
 
@@ -615,10 +814,11 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">Bulk brand images</h2>
         <span className="text-sm text-muted">
-          {withImage} of {brands.length} brands have an image
+          {withImage} of {brands.length} brands have a photo
+          {withPlaceholder ? ` · ${withPlaceholder} placeholders` : ""}
           {" · "}
           <button type="button" onClick={downloadChecklist} className="text-link hover:underline">
-            Download list of brands without one
+            Download list of brands without a photo
           </button>
         </span>
       </div>
@@ -680,6 +880,20 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
           <input type="checkbox" checked={skipExisting} onChange={(e) => setSkipExisting(e.target.checked)} />
           Skip brands that already have an image
         </label>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <button
+          type="button"
+          onClick={makePlaceholders}
+          disabled={!!busy || noImage === 0}
+          className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold text-ink disabled:opacity-40"
+        >
+          Make placeholders for {noImage} brand{noImage === 1 ? "" : "s"} without an image
+        </button>
+        <span className="text-xs text-muted">
+          A plain bottle for the category with the brand name underneath. A real photo uploaded later replaces it.
+        </span>
       </div>
 
       <details className="mt-3 rounded-lg border border-line p-3 text-sm">
@@ -779,7 +993,7 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
                               {list.map((b) => (
                                 <option key={b.key} value={b.key}>
                                   {b.name}
-                                  {b.image ? " (has image)" : ""}
+                                  {b.image ? (isPlaceholder(b.image) ? " (placeholder)" : " (has image)") : ""}
                                 </option>
                               ))}
                             </optgroup>
@@ -799,7 +1013,12 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
                             <span className="text-amber-700">{reason}</span>
                           ) : (
                             <span className="text-ink">
-                              Ready{existing(i.brandKey) ? " (replaces current image)" : ""}
+                              Ready
+                              {existing(i.brandKey)
+                                ? " (replaces current image)"
+                                : currentImage(i.brandKey)
+                                  ? " (replaces placeholder)"
+                                  : ""}
                             </span>
                           ))}
                       </td>

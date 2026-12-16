@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/config";
 import { coverUrl } from "@/lib/cover";
 import { getBlogCategories, getDryDaysEnabled, getDryDaysUpdatedAt, getPageContent, getPublishedPosts, getSitemapEntries, getSiteVisibility } from "@/lib/data";
 import { DRY_DAY_STATES } from "@/lib/dry-days";
-import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
+import { imageKitEnabled, imageKitUrl, isPlaceholderImage } from "@/lib/imagekit";
 import { latestDate } from "@/lib/seo";
 
 /**
@@ -39,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: b.updatedAt,
       changeFrequency: "weekly",
       priority: 0.7,
-      ...(b.image && imageKitEnabled ? { images: [imageKitUrl(b.image, 800, 800)] } : {}),
+      ...(b.image && imageKitEnabled && !isPlaceholderImage(b.image) ? { images: [imageKitUrl(b.image, 800, 800)] } : {}),
     });
   }
 

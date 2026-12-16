@@ -14,7 +14,7 @@ import { getCategory } from "@/lib/categories";
 import { getStateConfig } from "@/lib/config";
 import { absoluteUrl, htmlToText, pageMetadata, webPageLd } from "@/lib/seo";
 import { getAllBrandParams, getBrandChanges, getBrandPage, getFaqs, getRelatedBrands, type BrandPage, type DisplayProduct } from "@/lib/data";
-import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
+import { imageKitEnabled, imageKitUrl, isPlaceholderImage } from "@/lib/imagekit";
 import { sizeLabel } from "@/lib/normalize";
 import { stateName } from "@/lib/states";
 import type { StatePrice } from "@/lib/types";
@@ -178,7 +178,8 @@ async function BrandContent({ params }: Pick<Props, "params">) {
   const variants = new Set([...sections.flatMap((s) => s.official.map((r) => r.variant)), ...page.statePrices.map((p) => p.variant).filter(Boolean)]);
   const lowerCat = cat.name.toLowerCase();
   const url = absoluteUrl(`/prices/${brand.key}`);
-  const imageUrl = brand.image && imageKitEnabled ? imageKitUrl(brand.image, 800, 800) : undefined;
+  // For structured data: a real bottle photo only, never a drawn placeholder.
+  const imageUrl = brand.image && imageKitEnabled && !isPlaceholderImage(brand.image) ? imageKitUrl(brand.image, 800, 800) : undefined;
   const sizes = [...new Set(variantTables.flatMap((t) => t.sizes.map((s) => s.ml)))].sort((a, b) => a - b);
   const productDescription =
     htmlToText(brand.description, 300) ||
