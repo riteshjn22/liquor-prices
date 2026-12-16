@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { imageKitEnabled, imageKitUrl } from "@/lib/imagekit";
 import { BlogManager } from "./admin/BlogManager";
 import { BrandContentEditor } from "./admin/BrandContentEditor";
+import BulkBrandImages from "./admin/BulkBrandImages";
 import { CategoryImages } from "./admin/CategoryImages";
 import { DryDayManager } from "./admin/DryDayManager";
 import { FaqManager } from "./admin/FaqManager";
@@ -81,6 +82,7 @@ export function AdminPanel({ categories, faqPages }: { categories: Category[]; f
         <>
           <CategoryImages />
           <BrandManager categories={categories} reloadKey={reloadKey} />
+          <BulkBrandImages onDone={() => setReloadKey((k) => k + 1)} />
         </>
       )}
       {tab === "dry-days" && <DryDayManager />}
