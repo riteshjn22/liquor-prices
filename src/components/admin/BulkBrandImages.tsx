@@ -16,6 +16,11 @@
  *   bira-91.png             the brand alone, when only one category has that brand
  * Anything that doesn't match can be assigned from the dropdown on its row.
  *
+ * "Add from links": paste lines of   brand | image link | credit
+ *   e.g.  beer/kingfisher | https://upload.wikimedia.org/.../Kingfisher.jpg | Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons
+ * The photo is downloaded in the browser (the site must allow it, as Wikimedia Commons does),
+ * converted the same way, and listed for upload. Credits are collected so you can publish them.
+ *
  * Usage: render <BulkBrandImages onDone={reloadBrands} /> in the Brands tab of the admin.
  */
 
@@ -40,6 +45,8 @@ type Item = {
   candidates: string[]; // brand keys when the name fits more than one category
   status: Status;
   message: string;
+  source?: string; // link the photo came from
+  credit?: string; // attribution line for that photo
 };
 
 const MAX_SIDE = 1000; // px, final PNG is at most 1000 x 1000
@@ -298,6 +305,39 @@ async function readEntry(entry: FileSystemEntry, prefix: string, out: Picked[]):
   }
 }
 
+/** The file name at the end of a link, decoded. Never throws, even for a stray "%". */
+function linkFileName(link: string): string {
+  const last = link.split(/[?#]/)[0].split("/").pop() || link;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+/** Downloads an image link in the browser. Only works for sites that allow it (CORS), such as Wikimedia Commons. */
+async function fileFromLink(link: string): Promise<File> {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    throw new Error("Not a valid link.");
+  }
+  if (url.protocol !== "https:") throw new Error("Use an https link.");
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+  } catch {
+    throw new Error("That site doesn't allow loading its images here. Use a Wikimedia Commons file link.");
+  }
+  if (!res.ok) throw new Error(`Couldn't download the image (HTTP ${res.status}).`);
+  const blob = await res.blob();
+  if (!blob.type.startsWith("image/")) throw new Error("That link isn't an image.");
+  if (blob.size > 25_000_000) throw new Error("That image is over 25 MB.");
+  const name = linkFileName(url.pathname) || "image";
+  return new File([blob], name, { type: blob.type });
+}
+
 /* ------------------------------------------------------------------ */
 /* API                                                                 */
 /* ------------------------------------------------------------------ */
@@ -349,6 +389,8 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState<"" | "preparing" | "uploading">("");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [dragOver, setDragOver] = useState(false);
+  const [linkText, setLinkText] = useState("");
+  const [linkError, setLinkError] = useState("");
   const folderInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<Item[]>([]);
@@ -443,6 +485,62 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
     e.target.value = "";
     addFiles(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })));
   };
+
+  const addLinks = async () => {
+    setLinkError("");
+    const lines = linkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"));
+    if (lines.length === 0) return;
+    const bad: string[] = [];
+    const parsed = lines.map((line, n) => {
+      const [brand = "", link = "", ...rest] = line.split("|").map((x) => x.trim());
+      const m = matchBrand(brand, index);
+      if (!link) bad.push(`Line ${n + 1}: no image link`);
+      return { brand, link, credit: rest.join(" | "), key: m.key, candidates: m.candidates };
+    });
+    if (bad.length) return setLinkError(bad.join(" · "));
+    const fresh: Item[] = parsed.map((p, n) => ({
+      id: `${Date.now()}-link-${n}`,
+      path: p.brand,
+      png: null,
+      previewUrl: "",
+      brandKey: p.key,
+      candidates: p.candidates,
+      status: "preparing",
+      message: "",
+      source: p.link,
+      credit: p.credit,
+    }));
+    setItems((list) => [...list, ...fresh]);
+    setLinkText("");
+    setBusy("preparing");
+    setProgress({ done: 0, total: fresh.length });
+    let done = 0;
+    const queueLinks = fresh.map((item, n) => ({ item, link: parsed[n].link }));
+    const worker = async () => {
+      for (;;) {
+        const next = queueLinks.shift();
+        if (!next) return;
+        try {
+          const file = await fileFromLink(next.link);
+          const png = await toBrandPng(file, removeWhite);
+          update(next.item.id, { png, previewUrl: URL.createObjectURL(png), status: "ready" });
+        } catch (e) {
+          update(next.item.id, { status: "error", message: (e as Error).message });
+        }
+        done++;
+        setProgress({ done, total: fresh.length });
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    setBusy("");
+  };
+
+  const credits = items
+    .filter((i) => i.status === "done" && i.credit)
+    .map((i) => `${index.byKey.get(i.brandKey)?.name ?? i.brandKey}: ${i.credit}${i.source ? ` (${i.source})` : ""}`);
 
   const existing = (key: string) => !!index.byKey.get(key)?.image;
   const blockedReason = (i: Item): string => {
@@ -584,6 +682,32 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
         </label>
       </div>
 
+      <details className="mt-3 rounded-lg border border-line p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Add from links</summary>
+        <p className="mt-2 text-xs text-muted">
+          One per line: <b>brand | image link | credit</b>. The brand can be its key (<b>beer/kingfisher</b>) or name.
+          The link must allow downloads from other sites, as Wikimedia Commons file links do
+          (upload.wikimedia.org/…). Lines starting with # are ignored.
+        </p>
+        <textarea
+          value={linkText}
+          onChange={(e) => setLinkText(e.target.value)}
+          rows={6}
+          spellCheck={false}
+          placeholder="beer/kingfisher | https://upload.wikimedia.org/wikipedia/commons/… | Photo: Name, CC BY-SA 4.0, via Wikimedia Commons"
+          className="mt-2 w-full rounded border border-line bg-white p-2 font-mono text-xs"
+        />
+        {linkError && <p className="mt-1 text-xs text-red-700">{linkError}</p>}
+        <button
+          type="button"
+          onClick={addLinks}
+          disabled={!!busy || brands.length === 0 || !linkText.trim()}
+          className="mt-2 rounded-lg bg-navy px-3 py-1.5 font-semibold text-white disabled:opacity-40"
+        >
+          Fetch images
+        </button>
+      </details>
+
       {items.length > 0 && (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -632,8 +756,15 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
                           {i.previewUrl && <img src={i.previewUrl} alt="" className="h-full w-full object-contain" />}
                         </div>
                       </td>
-                      <td className="max-w-[14rem] truncate px-2 py-1.5" title={i.path}>
-                        {i.path}
+                      <td className="max-w-[14rem] px-2 py-1.5">
+                        <div className="truncate" title={i.source || i.path}>
+                          {i.source ? linkFileName(i.source) : i.path}
+                        </div>
+                        {i.credit && (
+                          <div className="truncate text-xs text-muted" title={i.credit}>
+                            {i.credit}
+                          </div>
+                        )}
                       </td>
                       <td className="px-2 py-1.5">
                         <select
@@ -690,6 +821,26 @@ export default function BulkBrandImages({ onDone }: { onDone?: () => void }) {
               </tbody>
             </table>
           </div>
+
+          {credits.length > 0 && (
+            <div className="mt-3 rounded-lg border border-line bg-tile p-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <b>Photo credits for the images just saved ({credits.length})</b>
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(credits.join("\n"))}
+                  className="text-link hover:underline"
+                >
+                  Copy
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Freely licensed photos (CC BY, CC BY-SA) must credit the author and licence. Add these to an image
+                credits page or to each brand page.
+              </p>
+              <textarea readOnly value={credits.join("\n")} rows={Math.min(8, credits.length + 1)} className="mt-2 w-full rounded border border-line bg-white p-2 font-mono text-xs" />
+            </div>
+          )}
         </>
       )}
     </section>
